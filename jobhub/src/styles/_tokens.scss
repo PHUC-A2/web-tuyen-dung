@@ -1,47 +1,48 @@
 /* ==========================================================================
    DESIGN TOKENS — Student Career Connect
    Nguồn duy nhất cho màu sắc, radius, shadow, spacing, typography, transition.
-   Giá trị bám sát 100% bảng token trong `q-ui.md`. Không khai báo trùng lặp.
+   Bảng màu thương hiệu (Rose) đồng bộ theo `q-ui-test.md`. Không khai báo trùng lặp.
    ========================================================================== */
 
 :root {
-  /* --- Brand / Primary (Deep Teal + Emerald) --- */
-  --color-primary-900: #123b3a;
-  --color-primary-800: #14504c;
-  --color-primary-700: #17645d;
-  --color-primary-600: #19776c;
-  --color-primary-500: #219181;
-  --color-primary-400: #48aa99;
-  --color-primary-300: #80c4b7;
-  --color-primary-200: #b8ded5;
-  --color-primary-100: #dcefea;
-  --color-primary-50: #f0f8f5;
+  /* --- Brand / Primary (Rose) — nguồn: q-ui-test.md --- */
+  --color-primary-950: oklch(27.1% 0.105 12.094);
+  --color-primary-900: oklch(41% 0.159 10.272);
+  --color-primary-800: oklch(45.5% 0.188 13.697);
+  --color-primary-700: oklch(51.4% 0.222 16.935);
+  --color-primary-600: oklch(58.6% 0.253 17.585);
+  --color-primary-500: oklch(64.5% 0.246 16.439);
+  --color-primary-400: oklch(71.2% 0.194 13.428);
+  --color-primary-300: oklch(81% 0.117 11.638);
+  --color-primary-200: oklch(89.2% 0.058 10.001);
+  --color-primary-100: oklch(94.1% 0.03 12.58);
+  --color-primary-50: oklch(96.9% 0.015 12.422);
 
   /* --- Background / Surface --- */
-  --color-background: #f7f9f8;
+  --color-background: #faf9f9;
   --color-surface: #ffffff;
-  --color-surface-secondary: #f2f5f4;
-  --color-surface-hover: #f5f9f7;
-  --color-surface-active: #eaf3ef;
-  --color-surface-disabled: #f1f3f2;
+  --color-surface-secondary: #f8f5f5;
+  --color-surface-hover: var(--color-primary-50);
+  --color-surface-active: var(--color-primary-100);
+  --color-surface-disabled: #f1eeef;
 
   /* --- Text --- */
-  --color-text-primary: #182522;
-  --color-text-secondary: #52615c;
-  --color-text-tertiary: #7b8983;
-  --color-text-muted: #9aa59f;
+  --color-text-primary: #241c1e;
+  --color-text-secondary: #62575a;
+  --color-text-tertiary: #887b7e;
+  --color-text-muted: #a69a9d;
   --color-text-inverse: #ffffff;
-  --color-text-link: #19776c;
-  --color-text-link-hover: #14504c;
-  --color-text-disabled: #aeb8b2;
+  --color-text-link: var(--color-primary-600);
+  --color-text-link-hover: var(--color-primary-800);
+  --color-text-disabled: #b3a9ac;
 
   /* --- Border --- */
-  --color-border: #e5ebe8;
-  --color-border-light: #edf1ef;
-  --color-border-strong: #d5deda;
-  --color-border-hover: #bdd9cf;
-  --color-border-active: #219181;
-  --color-border-focus: #48aa99;
+  --color-border: #eee5e7;
+  --color-border-light: #f4ecee;
+  --color-border-strong: #e3d5d9;
+  --color-border-hover: var(--color-primary-300);
+  --color-border-active: var(--color-primary-500);
+  --color-border-focus: var(--color-primary-400);
   --color-border-error: #e5484d;
   --color-border-success: #2e9d69;
 
@@ -54,16 +55,16 @@
   --color-error-bg: #fdeeee;
   --color-info: #2877b8;
   --color-info-bg: #eaf3fb;
-  --color-neutral: #66736d;
-  --color-neutral-bg: #f1f4f2;
+  --color-neutral: #6e6367;
+  --color-neutral-bg: #f4f1f2;
 
   /* --- Badge / Status --- */
-  --color-badge-primary-bg: #eaf4f0;
-  --color-badge-primary-text: #17645d;
+  --color-badge-primary-bg: var(--color-primary-100);
+  --color-badge-primary-text: var(--color-primary-700);
 
-  /* --- Trạng thái bổ sung (giá trị lấy từ q-ui.md, khai báo tập trung) --- */
-  --color-primary-disabled-bg: #dce5e0;
-  --color-primary-disabled-text: #8a9690;
+  /* --- Trạng thái bổ sung (khai báo tập trung) --- */
+  --color-primary-disabled-bg: #e9e0e3;
+  --color-primary-disabled-text: #9d9295;
   --color-danger-hover: #b83232;
   --color-danger-active: #a02a2a;
 
@@ -77,11 +78,11 @@
   --radius-full: 9999px;
 
   /* --- Shadow --- */
-  --shadow-xs: 0 1px 2px rgba(20, 50, 40, 0.04);
-  --shadow-sm: 0 2px 8px rgba(20, 50, 40, 0.04);
-  --shadow-md: 0 4px 12px rgba(20, 50, 40, 0.06);
-  --shadow-lg: 0 8px 24px rgba(20, 50, 40, 0.08);
-  --shadow-xl: 0 16px 40px rgba(20, 50, 40, 0.12);
+  --shadow-xs: 0 1px 2px rgba(43, 27, 33, 0.04);
+  --shadow-sm: 0 2px 8px rgba(43, 27, 33, 0.04);
+  --shadow-md: 0 4px 12px rgba(43, 27, 33, 0.06);
+  --shadow-lg: 0 8px 24px rgba(43, 27, 33, 0.08);
+  --shadow-xl: 0 16px 40px rgba(43, 27, 33, 0.12);
 
   /* --- Spacing (bội số 4px) --- */
   --space-1: 4px;
@@ -137,5 +138,5 @@
   --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
 
   /* --- Overlay --- */
-  --color-overlay: rgba(15, 30, 25, 0.45);
+  --color-overlay: rgba(28, 18, 22, 0.45);
 }
