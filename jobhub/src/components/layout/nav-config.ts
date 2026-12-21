@@ -1,0 +1,105 @@
+import {
+  Bell,
+  Briefcase,
+  Building,
+  FileText,
+  Flag,
+  FolderTree,
+  GraduationCap,
+  Inbox,
+  LayoutDashboard,
+  ScrollText,
+  SlidersHorizontal,
+  Sparkles,
+  User,
+  Users,
+  type LucideIcon,
+} from 'lucide-react';
+
+export interface SidebarNavItem {
+  key: string;
+  label: string;
+  href: string;
+  icon: LucideIcon;
+}
+
+export interface SidebarNavGroup {
+  /** Tiêu đề nhóm; ẩn khi sidebar thu gọn. */
+  title?: string;
+  items: SidebarNavItem[];
+}
+
+/** Điều hướng khu vực quản trị (/admin). */
+export const ADMIN_NAV: SidebarNavGroup[] = [
+  {
+    title: 'Tổng quan',
+    items: [{ key: 'overview', label: 'Bảng điều khiển', href: '/admin', icon: LayoutDashboard }],
+  },
+  {
+    title: 'Quản lý',
+    items: [
+      { key: 'users', label: 'Người dùng', href: '/admin/users', icon: Users },
+      { key: 'companies', label: 'Doanh nghiệp', href: '/admin/companies', icon: Building },
+      { key: 'jobs', label: 'Tin tuyển dụng', href: '/admin/jobs', icon: Briefcase },
+      { key: 'applications', label: 'Ứng tuyển', href: '/admin/applications', icon: Inbox },
+    ],
+  },
+  {
+    title: 'Danh mục',
+    items: [
+      { key: 'universities', label: 'Trường học', href: '/admin/universities', icon: GraduationCap },
+      { key: 'majors', label: 'Ngành học', href: '/admin/majors', icon: GraduationCap },
+      { key: 'skills', label: 'Kỹ năng', href: '/admin/skills', icon: Sparkles },
+      { key: 'industries', label: 'Lĩnh vực', href: '/admin/industries', icon: FolderTree },
+    ],
+  },
+  {
+    title: 'Hệ thống',
+    items: [
+      { key: 'matching', label: 'Cấu hình Matching', href: '/admin/matching', icon: SlidersHorizontal },
+      { key: 'reports', label: 'Báo cáo vi phạm', href: '/admin/reports', icon: Flag },
+      { key: 'audit-logs', label: 'Nhật ký hệ thống', href: '/admin/audit-logs', icon: ScrollText },
+    ],
+  },
+];
+
+/** Điều hướng Dashboard khu vực Client (/dashboard) — dành cho sinh viên. */
+export const DASHBOARD_NAV: SidebarNavGroup[] = [
+  {
+    title: 'Tổng quan',
+    items: [{ key: 'overview', label: 'Bảng điều khiển', href: '/dashboard', icon: LayoutDashboard }],
+  },
+  {
+    title: 'Hồ sơ & CV',
+    items: [
+      { key: 'profile', label: 'Hồ sơ của tôi', href: '/dashboard/profile', icon: User },
+      { key: 'resumes', label: 'CV của tôi', href: '/dashboard/resumes', icon: FileText },
+    ],
+  },
+  {
+    title: 'Việc làm',
+    items: [
+      { key: 'matches', label: 'Việc làm phù hợp', href: '/dashboard/matches', icon: Sparkles },
+      { key: 'saved', label: 'Việc làm đã lưu', href: '/dashboard/saved', icon: Briefcase },
+      { key: 'applications', label: 'Đơn ứng tuyển', href: '/dashboard/applications', icon: Inbox },
+      { key: 'invitations', label: 'Lời mời', href: '/dashboard/invitations', icon: Bell },
+    ],
+  },
+];
+
+/** Xác định mục menu đang hoạt động dựa trên đường dẫn hiện tại. */
+export function resolveActiveKey(groups: SidebarNavGroup[], pathname: string): string | undefined {
+  let matched: SidebarNavItem | undefined;
+
+  for (const group of groups) {
+    for (const item of group.items) {
+      const isMatch =
+        pathname === item.href || (item.href !== '/' && pathname.startsWith(`${item.href}/`));
+      if (isMatch && (!matched || item.href.length > matched.href.length)) {
+        matched = item;
+      }
+    }
+  }
+
+  return matched?.key;
+}

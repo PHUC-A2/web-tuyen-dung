@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/no-require-imports -- sequelize-cli yêu cầu CommonJS */
 require('dotenv').config();
 
 /**

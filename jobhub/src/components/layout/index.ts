@@ -1,5 +1,15 @@
 /**
- * Component layout dùng chung: Header, Footer, Sidebar, Breadcrumb cho Client và Admin.
- * Sẽ được bổ sung ở T01.5.
+ * Component layout dùng chung: Header, Footer, Sidebar và khung Dashboard cho Client/Admin.
  */
-export {};
+export { BrandLogo, type BrandLogoProps } from './BrandLogo';
+export { DashboardShell, type DashboardShellProps, type DashboardVariant } from './DashboardShell';
+export { Footer } from './Footer';
+export { Header } from './Header';
+export { Sidebar, SidebarNav, type SidebarNavProps, type SidebarProps } from './Sidebar';
+export {
+  ADMIN_NAV,
+  DASHBOARD_NAV,
+  resolveActiveKey,
+  type SidebarNavGroup,
+  type SidebarNavItem,
+} from './nav-config';
