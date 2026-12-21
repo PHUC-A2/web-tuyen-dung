@@ -4,12 +4,12 @@ import { cn } from '@/lib/utils';
 export type BadgeVariant = 'primary' | 'success' | 'warning' | 'error' | 'info' | 'neutral';
 
 const variantStyles: Record<BadgeVariant, string> = {
-  primary: 'bg-badge-primary-bg text-badge-primary-text',
-  success: 'bg-success-bg text-success',
-  warning: 'bg-warning-bg text-warning',
-  error: 'bg-error-bg text-error',
-  info: 'bg-info-bg text-info',
-  neutral: 'bg-neutral-bg text-neutral',
+  primary: 'bg-badge-primary-bg text-badge-primary-text border-primary-200',
+  success: 'bg-success-bg text-success border-success/30',
+  warning: 'bg-warning-bg text-warning border-warning/30',
+  error: 'bg-error-bg text-error border-error/30',
+  info: 'bg-info-bg text-info border-info/30',
+  neutral: 'bg-neutral-bg text-neutral border-border',
 };
 
 export interface BadgeProps extends HTMLAttributes<HTMLSpanElement> {
@@ -22,7 +22,7 @@ export function Badge({ variant = 'neutral', icon, className, children, ...props
   return (
     <span
       className={cn(
-        'inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-caption font-medium',
+        'inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full border px-2.5 py-1 text-caption font-semibold',
         variantStyles[variant],
         className,
       )}
