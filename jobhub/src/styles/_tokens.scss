@@ -1,22 +1,22 @@
 /* ==========================================================================
    DESIGN TOKENS — Student Career Connect
    Nguồn duy nhất cho màu sắc, radius, shadow, spacing, typography, transition.
-   Bảng màu thương hiệu (Rose) đồng bộ theo `q-ui-test.md`. Không khai báo trùng lặp.
+   Bảng màu thương hiệu (Red) đồng bộ theo `q-ui-test.md`. Không khai báo trùng lặp.
    ========================================================================== */
 
 :root {
-  /* --- Brand / Primary (Rose) — nguồn: q-ui-test.md --- */
-  --color-primary-950: oklch(27.1% 0.105 12.094);
-  --color-primary-900: oklch(41% 0.159 10.272);
-  --color-primary-800: oklch(45.5% 0.188 13.697);
-  --color-primary-700: oklch(51.4% 0.222 16.935);
-  --color-primary-600: oklch(58.6% 0.253 17.585);
-  --color-primary-500: oklch(64.5% 0.246 16.439);
-  --color-primary-400: oklch(71.2% 0.194 13.428);
-  --color-primary-300: oklch(81% 0.117 11.638);
-  --color-primary-200: oklch(89.2% 0.058 10.001);
-  --color-primary-100: oklch(94.1% 0.03 12.58);
-  --color-primary-50: oklch(96.9% 0.015 12.422);
+  /* --- Brand / Primary (Red) — nguồn: q-ui-test.md --- */
+  --color-primary-950: oklch(25.8% 0.092 26.042);
+  --color-primary-900: oklch(39.6% 0.141 25.723);
+  --color-primary-800: oklch(44.4% 0.177 26.899);
+  --color-primary-700: oklch(50.5% 0.213 27.518);
+  --color-primary-600: oklch(57.7% 0.245 27.325);
+  --color-primary-500: oklch(63.7% 0.237 25.331);
+  --color-primary-400: oklch(70.4% 0.191 22.216);
+  --color-primary-300: oklch(80.8% 0.114 19.571);
+  --color-primary-200: oklch(88.5% 0.062 18.334);
+  --color-primary-100: oklch(93.6% 0.032 17.717);
+  --color-primary-50: oklch(97.1% 0.013 17.38);
 
   /* --- Background / Surface --- */
   --color-background: #faf9f9;
@@ -24,23 +24,23 @@
   --color-surface-secondary: #f8f5f5;
   --color-surface-hover: var(--color-primary-50);
   --color-surface-active: var(--color-primary-100);
-  --color-surface-disabled: #f1eeef;
+  --color-surface-disabled: #f1eded;
 
   /* --- Text --- */
-  --color-text-primary: #241c1e;
-  --color-text-secondary: #62575a;
-  --color-text-tertiary: #887b7e;
-  --color-text-muted: #a69a9d;
+  --color-text-primary: #261c1d;
+  --color-text-secondary: #5f5152;
+  --color-text-tertiary: #867779;
+  --color-text-muted: #a49899;
   --color-text-inverse: #ffffff;
   --color-text-link: var(--color-primary-600);
   --color-text-link-hover: var(--color-primary-800);
-  --color-text-disabled: #b3a9ac;
+  --color-text-disabled: #b3a8a9;
 
   /* --- Border --- */
-  --color-border: #eee5e7;
-  --color-border-light: #f4ecee;
-  --color-border-strong: #e3d5d9;
-  --color-border-hover: var(--color-primary-300);
+  --color-border: #eee5e5;
+  --color-border-light: #f4eeee;
+  --color-border-strong: #e2d5d5;
+  --color-border-hover: var(--color-primary-200);
   --color-border-active: var(--color-primary-500);
   --color-border-focus: var(--color-primary-400);
   --color-border-error: #e5484d;
@@ -51,20 +51,20 @@
   --color-success-bg: #eaf7f0;
   --color-warning: #b7791f;
   --color-warning-bg: #fff6e5;
-  --color-error: #d14343;
+  --color-error: oklch(57.7% 0.245 27.325);
   --color-error-bg: #fdeeee;
   --color-info: #2877b8;
   --color-info-bg: #eaf3fb;
-  --color-neutral: #6e6367;
-  --color-neutral-bg: #f4f1f2;
+  --color-neutral: #6e6263;
+  --color-neutral-bg: #f4f1f1;
 
   /* --- Badge / Status --- */
   --color-badge-primary-bg: var(--color-primary-100);
   --color-badge-primary-text: var(--color-primary-700);
 
   /* --- Trạng thái bổ sung (khai báo tập trung) --- */
-  --color-primary-disabled-bg: #e9e0e3;
-  --color-primary-disabled-text: #9d9295;
+  --color-primary-disabled-bg: #e9e0e0;
+  --color-primary-disabled-text: #9d9292;
   --color-danger-hover: #b83232;
   --color-danger-active: #a02a2a;
 
