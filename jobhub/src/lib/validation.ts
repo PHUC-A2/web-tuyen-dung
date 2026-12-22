@@ -10,6 +10,8 @@ import {
   PROFILE_VISIBILITIES,
   PROFICIENCIES,
   USER_ROLES,
+  USER_STATUSES,
+  VERIFICATION_STATUSES,
   WORK_MODES,
   type ApplicationStatus,
   type InvitationStatus,
@@ -22,6 +24,8 @@ import {
   type Proficiency,
   type ProfileVisibility,
   type UserRole,
+  type UserStatus,
+  type VerificationStatus,
   type WorkMode,
 } from '@/types/enums';
 import type { CandidateListQuery } from '@/types/candidate';
@@ -40,6 +44,14 @@ import {
 } from '@/types/matching';
 import type { InvitationListQuery } from '@/types/invitation';
 import type { SavedCandidateListQuery } from '@/types/savedCandidate';
+import type { NotificationListQuery } from '@/types/notification';
+import {
+  ADMIN_COMPANY_DECISIONS,
+  type AdminCompanyDecision,
+  type AdminCompanyListQuery,
+  type AdminUserListQuery,
+  type AdminUserUpdateValues,
+} from '@/types/admin';
 import {
   RESUME_TEMPLATES,
   type ResumeContentDto,
@@ -1590,4 +1602,125 @@ export function validateInvitationResponseInput(
     errors.action = 'Hành động phản hồi lời mời không hợp lệ.';
   }
   return { values: { accept: action === 'ACCEPT' }, errors };
+}
+
+/* -------------------------------------------------------------------------- */
+/* T16 — Quản lý thông báo (UC19)                                             */
+/* -------------------------------------------------------------------------- */
+
+/** T16.2 — bộ lọc danh sách thông báo (theo trạng thái đã đọc) và phân trang. */
+export function validateNotificationListQuery(searchParams: URLSearchParams): NotificationListQuery {
+  const query: NotificationListQuery = { page: 1, pageSize: 20 };
+
+  const read = asString(searchParams.get('isRead')).toLowerCase();
+  if (read === 'true') query.isRead = true;
+  else if (read === 'false') query.isRead = false;
+
+  const page = asOptionalNumber(searchParams.get('page'));
+  if (page !== null && Number.isInteger(page) && page > 0) query.page = page;
+
+  const pageSize = asOptionalNumber(searchParams.get('pageSize'));
+  if (pageSize !== null && Number.isInteger(pageSize) && pageSize > 0) {
+    query.pageSize = Math.min(pageSize, 50);
+  }
+
+  return query;
+}
+
+/* -------------------------------------------------------------------------- */
+/* T17 — Quản trị tài khoản người dùng & xác minh doanh nghiệp (UC20/UC21)    */
+/* -------------------------------------------------------------------------- */
+
+/** T17.1 — bộ lọc danh sách người dùng (vai trò, trạng thái, từ khóa) và phân trang. */
+export function validateAdminUserListQuery(searchParams: URLSearchParams): AdminUserListQuery {
+  const query: AdminUserListQuery = { page: 1, pageSize: 12 };
+
+  const role = asString(searchParams.get('role')).toUpperCase();
+  if (USER_ROLES.includes(role as UserRole)) query.role = role as UserRole;
+
+  const status = asString(searchParams.get('status')).toUpperCase();
+  if (USER_STATUSES.includes(status as UserStatus)) query.status = status as UserStatus;
+
+  const keyword = asString(searchParams.get('keyword'));
+  if (keyword) query.keyword = keyword.slice(0, 150);
+
+  const page = asOptionalNumber(searchParams.get('page'));
+  if (page !== null && Number.isInteger(page) && page > 0) query.page = page;
+
+  const pageSize = asOptionalNumber(searchParams.get('pageSize'));
+  if (pageSize !== null && Number.isInteger(pageSize) && pageSize > 0) {
+    query.pageSize = Math.min(pageSize, 50);
+  }
+
+  return query;
+}
+
+/** T17.1 — cập nhật thông tin tài khoản: họ tên bắt buộc, số điện thoại tùy chọn. */
+export function validateAdminUserUpdateInput(input: Record<string, unknown>): ValidationResult<AdminUserUpdateValues> {
+  const errors: FieldErrors = {};
+
+  const fullName = asString(input.fullName);
+  if (!fullName) {
+    errors.fullName = 'Vui lòng nhập họ và tên.';
+  } else if (fullName.length > 150) {
+    errors.fullName = 'Họ và tên không được vượt quá 150 ký tự.';
+  }
+
+  const phoneRaw = asString(input.phone);
+  let phone: string | null = null;
+  if (phoneRaw) {
+    if (!PHONE_PATTERN.test(phoneRaw)) errors.phone = 'Số điện thoại không hợp lệ.';
+    else phone = phoneRaw;
+  }
+
+  return { values: { fullName, phone }, errors };
+}
+
+/** T17.2 — bộ lọc danh sách doanh nghiệp (trạng thái xác minh, từ khóa) và phân trang. */
+export function validateAdminCompanyListQuery(searchParams: URLSearchParams): AdminCompanyListQuery {
+  const query: AdminCompanyListQuery = { page: 1, pageSize: 12 };
+
+  const status = asString(searchParams.get('verificationStatus')).toUpperCase();
+  if (VERIFICATION_STATUSES.includes(status as VerificationStatus)) {
+    query.verificationStatus = status as VerificationStatus;
+  }
+
+  const keyword = asString(searchParams.get('keyword'));
+  if (keyword) query.keyword = keyword.slice(0, 150);
+
+  const page = asOptionalNumber(searchParams.get('page'));
+  if (page !== null && Number.isInteger(page) && page > 0) query.page = page;
+
+  const pageSize = asOptionalNumber(searchParams.get('pageSize'));
+  if (pageSize !== null && Number.isInteger(pageSize) && pageSize > 0) {
+    query.pageSize = Math.min(pageSize, 50);
+  }
+
+  return query;
+}
+
+export interface CompanyVerificationValues {
+  decision: AdminCompanyDecision | null;
+  rejectionReason: string | null;
+}
+
+/** T17.2 — quyết định xác minh: duyệt/từ chối; bắt buộc lý do khi từ chối. */
+export function validateCompanyVerificationInput(
+  input: Record<string, unknown>,
+): ValidationResult<CompanyVerificationValues> {
+  const errors: FieldErrors = {};
+
+  const decisionRaw = asString(input.decision).toUpperCase();
+  const decision = ADMIN_COMPANY_DECISIONS.includes(decisionRaw as AdminCompanyDecision)
+    ? (decisionRaw as AdminCompanyDecision)
+    : null;
+  if (!decision) errors.decision = 'Quyết định xác minh không hợp lệ.';
+
+  const reason = asOptionalString(input.rejectionReason, 1000, 'Lý do từ chối');
+  if (reason.error) errors.rejectionReason = reason.error;
+  if (decision === 'REJECTED' && !reason.value && !errors.rejectionReason) {
+    errors.rejectionReason = 'Vui lòng nhập lý do từ chối xác minh.';
+  }
+
+  return { values: { decision, rejectionReason: reason.value }, errors };
 }

@@ -6,6 +6,7 @@ import { useState } from 'react';
 import { LayoutDashboard, LogOut, Menu, User } from 'lucide-react';
 import { Avatar, Button, Drawer, Dropdown, useToast } from '@/components/ui';
 import { useAuth } from '@/components/shared';
+import { NotificationBell } from '@/components/notification/NotificationBell';
 import { ROLE_LABELS, dashboardPathForRole } from '@/lib/auth-nav';
 import { BrandLogo } from './BrandLogo';
 import { cn } from '@/lib/utils';
@@ -78,39 +79,42 @@ export function Header() {
           {isLoading ? (
             <div className="h-10 w-28 animate-pulse rounded-md bg-surface-secondary" aria-hidden="true" />
           ) : user ? (
-            <Dropdown
-              align="right"
-              trigger={
-                <span className="inline-flex items-center gap-2 rounded-md p-1 pr-3 transition-colors duration-150 ease-out hover:bg-surface-secondary">
-                  <Avatar size="sm" name={user.fullName} src={user.avatarUrl} />
-                  <span className="flex flex-col items-start leading-tight">
-                    <span className="text-body-sm font-semibold text-text-primary">{user.fullName}</span>
-                    <span className="text-caption text-text-tertiary">{ROLE_LABELS[user.role]}</span>
+            <>
+              <NotificationBell />
+              <Dropdown
+                align="right"
+                trigger={
+                  <span className="inline-flex items-center gap-2 rounded-md p-1 pr-3 transition-colors duration-150 ease-out hover:bg-surface-secondary">
+                    <Avatar size="sm" name={user.fullName} src={user.avatarUrl} />
+                    <span className="flex flex-col items-start leading-tight">
+                      <span className="text-body-sm font-semibold text-text-primary">{user.fullName}</span>
+                      <span className="text-caption text-text-tertiary">{ROLE_LABELS[user.role]}</span>
+                    </span>
                   </span>
-                </span>
-              }
-              items={[
-                {
-                  key: 'dashboard',
-                  label: 'Bảng điều khiển',
-                  icon: <LayoutDashboard className="h-4 w-4" aria-hidden="true" />,
-                  onClick: () => router.push(dashboardPathForRole(user.role)),
-                },
-                {
-                  key: 'profile',
-                  label: 'Hồ sơ cá nhân',
-                  icon: <User className="h-4 w-4" aria-hidden="true" />,
-                  onClick: () => router.push(user.role === 'ADMIN' ? '/admin' : '/dashboard/profile'),
-                },
-                {
-                  key: 'logout',
-                  label: 'Đăng xuất',
-                  danger: true,
-                  icon: <LogOut className="h-4 w-4" aria-hidden="true" />,
-                  onClick: handleLogout,
-                },
-              ]}
-            />
+                }
+                items={[
+                  {
+                    key: 'dashboard',
+                    label: 'Bảng điều khiển',
+                    icon: <LayoutDashboard className="h-4 w-4" aria-hidden="true" />,
+                    onClick: () => router.push(dashboardPathForRole(user.role)),
+                  },
+                  {
+                    key: 'profile',
+                    label: 'Hồ sơ cá nhân',
+                    icon: <User className="h-4 w-4" aria-hidden="true" />,
+                    onClick: () => router.push(user.role === 'ADMIN' ? '/admin' : '/dashboard/profile'),
+                  },
+                  {
+                    key: 'logout',
+                    label: 'Đăng xuất',
+                    danger: true,
+                    icon: <LogOut className="h-4 w-4" aria-hidden="true" />,
+                    onClick: handleLogout,
+                  },
+                ]}
+              />
+            </>
           ) : (
             <>
               <Button variant="ghost" size="md" onClick={() => router.push('/login')}>
@@ -169,6 +173,17 @@ export function Header() {
                   <span className="text-caption text-text-tertiary">{ROLE_LABELS[user.role]}</span>
                 </span>
               </div>
+              <Button
+                variant="secondary"
+                size="md"
+                fullWidth
+                onClick={() => {
+                  setMobileOpen(false);
+                  router.push('/notifications');
+                }}
+              >
+                Thông báo
+              </Button>
               <Button
                 variant="secondary"
                 size="md"

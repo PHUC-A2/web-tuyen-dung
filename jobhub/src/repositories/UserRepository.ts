@@ -1,5 +1,7 @@
+import { Op, type WhereOptions } from 'sequelize';
 import { User } from '@/models';
 import type { UserRole, UserStatus } from '@/types/enums';
+import type { AdminUserListQuery } from '@/types/admin';
 
 /**
  * Repository cho bảng `users` — chỉ truy vấn CSDL, không chứa nghiệp vụ.
@@ -66,5 +68,44 @@ export class UserRepository {
       },
       { where: { id } },
     );
+  }
+
+  /* ---------------------------------------------------------------------- */
+  /* T17.1 — Quản trị tài khoản người dùng (UC20)                           */
+  /* ---------------------------------------------------------------------- */
+
+  /** Danh sách người dùng cho admin: lọc theo vai trò/trạng thái và tìm theo tên/email. */
+  static list(query: AdminUserListQuery): Promise<{ rows: User[]; count: number }> {
+    const conditions: WhereOptions[] = [];
+    if (query.role) conditions.push({ role: query.role });
+    if (query.status) conditions.push({ status: query.status });
+    if (query.keyword) {
+      const pattern = `%${query.keyword}%`;
+      conditions.push({
+        [Op.or]: [{ fullName: { [Op.like]: pattern } }, { email: { [Op.like]: pattern } }],
+      });
+    }
+
+    return User.findAndCountAll({
+      where: conditions.length > 0 ? { [Op.and]: conditions } : {},
+      order: [
+        ['createdAt', 'DESC'],
+        ['id', 'DESC'],
+      ],
+      limit: query.pageSize,
+      offset: (query.page - 1) * query.pageSize,
+    });
+  }
+
+  /** Đếm số tài khoản theo vai trò, loại trừ một số trạng thái (dùng chặn khóa admin cuối — UC20). */
+  static countByRole(role: UserRole, excludedStatuses: UserStatus[] = []): Promise<number> {
+    const where: WhereOptions = { role };
+    if (excludedStatuses.length > 0) where.status = { [Op.notIn]: excludedStatuses };
+    return User.count({ where });
+  }
+
+  /** Cập nhật thông tin hiển thị được phép chỉnh sửa bởi admin (họ tên, số điện thoại). */
+  static async updateAdminInfo(id: number, input: { fullName: string; phone: string | null }): Promise<void> {
+    await User.update({ fullName: input.fullName, phone: input.phone }, { where: { id } });
   }
 }

@@ -1,5 +1,12 @@
 import type { Transaction } from 'sequelize';
+import type { Notification } from '@/models';
+import { ApiError } from '@/lib/http';
 import { NotificationRepository } from '@/repositories';
+import type {
+  NotificationDto,
+  NotificationListDto,
+  NotificationListQuery,
+} from '@/types/notification';
 
 /**
  * Nghiệp vụ thông báo (T16 — dùng chung). Cung cấp các hàm tạo thông báo theo sự kiện
@@ -16,9 +23,29 @@ export const NOTIFICATION_TYPES = {
   INVITATION_RECEIVED: 'INVITATION_RECEIVED',
   INVITATION_RESPONDED: 'INVITATION_RESPONDED',
   INVITATION_CANCELLED: 'INVITATION_CANCELLED',
+  COMPANY_VERIFICATION_APPROVED: 'COMPANY_VERIFICATION_APPROVED',
+  COMPANY_VERIFICATION_REJECTED: 'COMPANY_VERIFICATION_REJECTED',
 } as const;
 
 export type NotificationType = (typeof NOTIFICATION_TYPES)[keyof typeof NOTIFICATION_TYPES];
+
+/** Chuyển model Notification sang DTO trả về cho client. */
+export function toNotificationDto(notification: Notification): NotificationDto {
+  return {
+    id: notification.id,
+    type: notification.type,
+    title: notification.title,
+    message: notification.message,
+    linkUrl: notification.linkUrl,
+    isRead: notification.isRead,
+    readAt: notification.readAt ? notification.readAt.toISOString() : null,
+    createdAt: notification.createdAt.toISOString(),
+  };
+}
+
+function toTotalPages(total: number, pageSize: number): number {
+  return Math.max(1, Math.ceil(total / pageSize));
+}
 
 export class NotificationService {
   /** Tạo một thông báo; lỗi hệ thống ghi nhận qua console để không phá luồng nghiệp vụ chính. */
@@ -188,5 +215,75 @@ export class NotificationService {
       },
       transaction,
     );
+  }
+
+  /* ---------------------------------------------------------------------- */
+  /* Sự kiện xác minh doanh nghiệp (T17.2)                                   */
+  /* ---------------------------------------------------------------------- */
+
+  /** Thông báo cho nhà tuyển dụng khi hồ sơ doanh nghiệp được xác minh hoặc bị từ chối. */
+  static async companyVerificationResultToEmployer(
+    employerUserId: number,
+    companyName: string,
+    approved: boolean,
+    rejectionReason?: string | null,
+    transaction?: Transaction,
+  ): Promise<void> {
+    await NotificationService.notify(
+      {
+        userId: employerUserId,
+        type: approved
+          ? NOTIFICATION_TYPES.COMPANY_VERIFICATION_APPROVED
+          : NOTIFICATION_TYPES.COMPANY_VERIFICATION_REJECTED,
+        title: approved ? 'Doanh nghiệp đã được xác minh' : 'Yêu cầu xác minh bị từ chối',
+        message: approved
+          ? `Hồ sơ doanh nghiệp “${companyName}” đã được xác minh thành công.`
+          : `Hồ sơ doanh nghiệp “${companyName}” chưa được xác minh. Lý do: ${
+              rejectionReason?.trim() || 'Thông tin chưa đầy đủ.'
+            }`,
+        linkUrl: '/company/verification',
+      },
+      transaction,
+    );
+  }
+
+  /* ---------------------------------------------------------------------- */
+  /* UC19 — Hiển thị & trạng thái đã đọc (T16.2)                             */
+  /* ---------------------------------------------------------------------- */
+
+  /** T16.2 — danh sách thông báo của người dùng kèm số chưa đọc và phân trang. */
+  static async listMine(userId: number, query: NotificationListQuery): Promise<NotificationListDto> {
+    const { rows, count } = await NotificationRepository.listByUser(userId, query);
+    const unreadCount = await NotificationRepository.countUnread(userId);
+
+    return {
+      items: rows.map(toNotificationDto),
+      page: query.page,
+      pageSize: query.pageSize,
+      total: count,
+      totalPages: toTotalPages(count, query.pageSize),
+      unreadCount,
+    };
+  }
+
+  /** T16.2 — đánh dấu một thông báo đã đọc (chỉ thuộc về người dùng hiện tại). */
+  static async markRead(userId: number, notificationId: number): Promise<NotificationDto> {
+    const notification = await NotificationRepository.findById(notificationId, userId);
+    if (!notification) {
+      throw new ApiError(404, 'Không tìm thấy thông báo.');
+    }
+
+    if (!notification.isRead) {
+      await NotificationRepository.markRead(notificationId, userId, new Date());
+    }
+
+    const updated = await NotificationRepository.findById(notificationId, userId);
+    return toNotificationDto((updated ?? notification) as Notification);
+  }
+
+  /** T16.2 — đánh dấu tất cả thông báo của người dùng là đã đọc. */
+  static async markAllRead(userId: number): Promise<{ updated: number }> {
+    const updated = await NotificationRepository.markAllRead(userId, new Date());
+    return { updated };
   }
 }

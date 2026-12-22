@@ -22,3 +22,5 @@ export type { NotificationType } from './NotificationService';
 export { ApplicationService } from './ApplicationService';
 export { SavedCandidateService } from './SavedCandidateService';
 export { InvitationService } from './InvitationService';
+export { AdminUserService } from './AdminUserService';
+export { AdminCompanyService } from './AdminCompanyService';

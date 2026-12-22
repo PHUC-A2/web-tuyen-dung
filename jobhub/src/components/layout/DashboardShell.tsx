@@ -6,6 +6,7 @@ import { motion } from 'framer-motion';
 import { LogOut, Menu, SlidersHorizontal, User } from 'lucide-react';
 import { Avatar, Drawer, Dropdown, useToast } from '@/components/ui';
 import { useAuth } from '@/components/shared';
+import { NotificationBell } from '@/components/notification/NotificationBell';
 import { Sidebar, SidebarNav } from './Sidebar';
 import { ADMIN_NAV, DASHBOARD_NAV, EMPLOYER_NAV, resolveActiveKey, type SidebarNavGroup } from './nav-config';
 import { pageTransition } from '@/lib/motion';
@@ -83,6 +84,7 @@ export function DashboardShell({ variant, title, userName = 'Người dùng', br
           </div>
 
           <div className="ml-auto flex items-center gap-2">
+            <NotificationBell />
             <Dropdown
               align="right"
               trigger={

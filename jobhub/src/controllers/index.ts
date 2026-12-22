@@ -18,3 +18,6 @@ export { CandidateController } from './CandidateController';
 export { ApplicationController } from './ApplicationController';
 export { SavedCandidateController } from './SavedCandidateController';
 export { InvitationController } from './InvitationController';
+export { NotificationController } from './NotificationController';
+export { AdminUserController } from './AdminUserController';
+export { AdminCompanyController } from './AdminCompanyController';

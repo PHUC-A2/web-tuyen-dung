@@ -2,9 +2,13 @@ import { describe, expect, it } from 'vitest';
 import {
   hasErrors,
   isValidUrl,
+  validateAdminCompanyListQuery,
+  validateAdminUserListQuery,
+  validateAdminUserUpdateInput,
   validateApplicationInput,
   validateApplicationListQuery,
   validateApplicationStatusInput,
+  validateCompanyVerificationInput,
   validateEducationInput,
   validateExperienceInput,
   validateInvitationInput,
@@ -12,6 +16,7 @@ import {
   validateInvitationResponseInput,
   validateMatchingCandidateSuggestionQuery,
   validateMatchingSuggestionQuery,
+  validateNotificationListQuery,
   validateProfileInput,
   validateProjectInput,
   validateSavedCandidateInput,
@@ -406,5 +411,112 @@ describe('T15.2/T15.3 — validateInvitationListQuery / validateInvitationRespon
     expect(validateInvitationResponseInput({ action: 'accept' }).values).toEqual({ accept: true });
     expect(validateInvitationResponseInput({ action: 'DECLINE' }).values).toEqual({ accept: false });
     expect(hasErrors(validateInvitationResponseInput({ action: 'MAYBE' }).errors)).toBe(true);
+  });
+});
+
+describe('T16.2 — validateNotificationListQuery', () => {
+  it('mặc định phân trang và đọc bộ lọc trạng thái đã đọc', () => {
+    expect(validateNotificationListQuery(new URLSearchParams())).toEqual({ page: 1, pageSize: 20 });
+    expect(validateNotificationListQuery(new URLSearchParams('isRead=false'))).toEqual({
+      isRead: false,
+      page: 1,
+      pageSize: 20,
+    });
+    expect(validateNotificationListQuery(new URLSearchParams('isRead=TRUE&page=2'))).toEqual({
+      isRead: true,
+      page: 2,
+      pageSize: 20,
+    });
+  });
+
+  it('giới hạn pageSize tối đa 50 và bỏ qua giá trị isRead không hợp lệ', () => {
+    expect(validateNotificationListQuery(new URLSearchParams('pageSize=999')).pageSize).toBe(50);
+    expect(validateNotificationListQuery(new URLSearchParams('isRead=maybe')).isRead).toBeUndefined();
+  });
+});
+
+describe('T17.1 — validateAdminUserListQuery', () => {
+  it('mặc định phân trang 12 và đọc role/status/keyword', () => {
+    expect(validateAdminUserListQuery(new URLSearchParams())).toEqual({ page: 1, pageSize: 12 });
+    expect(
+      validateAdminUserListQuery(new URLSearchParams('role=employer&status=locked&keyword=  Acme  ')),
+    ).toEqual({
+      role: 'EMPLOYER',
+      status: 'LOCKED',
+      keyword: 'Acme',
+      page: 1,
+      pageSize: 12,
+    });
+  });
+
+  it('bỏ qua giá trị vai trò/trạng thái không hợp lệ và giới hạn phân trang', () => {
+    const query = validateAdminUserListQuery(new URLSearchParams('role=ROOT&status=GHOST&pageSize=999&page=0'));
+    expect(query.role).toBeUndefined();
+    expect(query.status).toBeUndefined();
+    expect(query.page).toBe(1);
+    expect(query.pageSize).toBe(50);
+  });
+});
+
+describe('T17.1 — validateAdminUserUpdateInput', () => {
+  it('chấp nhận họ tên + số điện thoại hợp lệ', () => {
+    const result = validateAdminUserUpdateInput({ fullName: '  Nguyễn Văn A  ', phone: '0912345678' });
+    expect(result.errors).toEqual({});
+    expect(result.values).toEqual({ fullName: 'Nguyễn Văn A', phone: '0912345678' });
+  });
+
+  it('bắt buộc họ tên và từ chối số điện thoại sai định dạng', () => {
+    expect(validateAdminUserUpdateInput({ fullName: '   ' }).errors.fullName).toBe('Vui lòng nhập họ và tên.');
+    expect(validateAdminUserUpdateInput({ fullName: 'A', phone: 'abc' }).errors.phone).toBe(
+      'Số điện thoại không hợp lệ.',
+    );
+  });
+
+  it('điện thoại để trống trả về null', () => {
+    expect(validateAdminUserUpdateInput({ fullName: 'A' }).values.phone).toBeNull();
+  });
+});
+
+describe('T17.2 — validateAdminCompanyListQuery', () => {
+  it('mặc định phân trang 12 và đọc trạng thái xác minh + từ khóa', () => {
+    expect(validateAdminCompanyListQuery(new URLSearchParams())).toEqual({ page: 1, pageSize: 12 });
+    expect(validateAdminCompanyListQuery(new URLSearchParams('verificationStatus=verified&keyword=Acme'))).toEqual({
+      verificationStatus: 'VERIFIED',
+      keyword: 'Acme',
+      page: 1,
+      pageSize: 12,
+    });
+  });
+
+  it('bỏ qua trạng thái xác minh không hợp lệ', () => {
+    expect(
+      validateAdminCompanyListQuery(new URLSearchParams('verificationStatus=NOPE')).verificationStatus,
+    ).toBeUndefined();
+  });
+});
+
+describe('T17.2 — validateCompanyVerificationInput', () => {
+  it('chấp nhận duyệt mà không cần lý do', () => {
+    const result = validateCompanyVerificationInput({ decision: 'verified' });
+    expect(result.errors).toEqual({});
+    expect(result.values).toEqual({ decision: 'VERIFIED', rejectionReason: null });
+  });
+
+  it('bắt buộc lý do khi từ chối', () => {
+    expect(validateCompanyVerificationInput({ decision: 'REJECTED' }).errors.rejectionReason).toBe(
+      'Vui lòng nhập lý do từ chối xác minh.',
+    );
+  });
+
+  it('chấp nhận từ chối kèm lý do (đã trim)', () => {
+    const result = validateCompanyVerificationInput({ decision: 'REJECTED', rejectionReason: '  Thiếu MST  ' });
+    expect(result.errors).toEqual({});
+    expect(result.values).toEqual({ decision: 'REJECTED', rejectionReason: 'Thiếu MST' });
+  });
+
+  it('báo lỗi khi quyết định xác minh không hợp lệ', () => {
+    expect(validateCompanyVerificationInput({ decision: 'MAYBE' }).errors.decision).toBe(
+      'Quyết định xác minh không hợp lệ.',
+    );
   });
 });
