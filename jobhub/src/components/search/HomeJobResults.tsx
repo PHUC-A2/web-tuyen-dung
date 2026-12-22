@@ -14,9 +14,10 @@ import type { JobListItemDto } from '@/types/job';
  * trang chủ; khi chưa tìm kiếm, hiển thị danh sách việc làm nổi bật ban đầu.
  */
 export function HomeJobResults({ initial }: { initial: JobListItemDto[] }) {
-  const { keyword, suggestions, isSuggesting } = useSearch();
+  const { keyword, suggestions, isSuggesting, mode } = useSearch();
   const trimmed = keyword.trim();
-  const isSearching = trimmed.length > 0;
+  // Nhà tuyển dụng tìm ứng viên (panel ở Header) nên khu vực việc làm giữ nguyên danh sách nổi bật.
+  const isSearching = mode === 'job' && trimmed.length > 0;
   const jobs = isSearching ? suggestions : initial;
 
   return (

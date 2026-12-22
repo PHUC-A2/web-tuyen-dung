@@ -79,4 +79,13 @@ export const env = {
     /** Thời gian chờ tối thiểu giữa hai lần gửi lại (giây). */
     resendCooldownSeconds: readNumber('OTP_RESEND_COOLDOWN_SECONDS', 60),
   },
+  seedAdmin: {
+    /**
+     * Tài khoản ADMIN mặc định: khi thay các biến này trong `.env` rồi khởi động
+     * lại server, hệ thống tự đồng bộ (email, họ tên, mật khẩu) xuống CSDL.
+     */
+    email: readString('SEED_ADMIN_EMAIL', 'admin@jobhub.vn'),
+    password: readString('SEED_ADMIN_PASSWORD', 'Admin@12345'),
+    fullName: readString('SEED_ADMIN_NAME', 'Quản trị viên hệ thống'),
+  },
 } as const;

@@ -23,8 +23,8 @@ const STATS = [
 
 /**
  * Trang chủ (T09): danh sách việc làm được đưa lên đầu để làm nổi bật cơ hội tuyển dụng,
- * phần giới thiệu/thống kê nền tảng lùi xuống dưới. Thanh tìm kiếm nằm ở Header dùng chung;
- * khi gõ từ khóa, kết quả gợi ý hiển thị ngay tại trang này.
+ * phần thống kê nền tảng và CTA theo vai trò lùi xuống dưới. Thanh tìm kiếm nằm ở Header
+ * dùng chung; khi gõ từ khóa, kết quả gợi ý hiển thị ngay tại trang này.
  */
 export default async function HomePage() {
   const featured = await JobService.listPublic({ page: 1, pageSize: 6 });
@@ -34,20 +34,8 @@ export default async function HomePage() {
       {/* Việc làm lên trên */}
       <HomeJobResults initial={featured.items} />
 
-      {/* Slogan + thống kê nền tảng (lùi xuống dưới) */}
-      <section className="border-y border-border bg-surface">
-        <div className="app-container flex flex-col items-center gap-6 py-14 text-center">
-          <h1 className="max-w-3xl text-h1 font-bold tracking-tight text-text-primary">
-            Kết nối sinh viên với cơ hội nghề nghiệp phù hợp
-          </h1>
-          <p className="max-w-2xl text-body-lg text-text-secondary">
-            Tìm kiếm việc làm, thực tập và xây dựng hồ sơ chuyên nghiệp chỉ trong vài phút. Gợi ý việc làm thông minh
-            dựa trên kỹ năng, ngành học và mong muốn của bạn.
-          </p>
-        </div>
-      </section>
-
-      <section className="app-container py-10">
+      {/* Thống kê nền tảng */}
+      <section className="app-container border-t border-border py-10">
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
           {STATS.map((stat) => (
             <StatisticCard key={stat.label} label={stat.label} value={stat.value} icon={stat.icon} />

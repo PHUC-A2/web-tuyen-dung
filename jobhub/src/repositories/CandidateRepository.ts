@@ -151,7 +151,14 @@ export class CandidateRepository {
       const like = sqlEscape(`%${query.keyword}%`);
       conditions.push(
         literal(
-          `(\`User\`.\`full_name\` LIKE ${like} OR EXISTS (SELECT 1 FROM student_profiles sp WHERE sp.user_id = \`User\`.\`id\` AND (sp.headline LIKE ${like} OR sp.desired_position LIKE ${like})))`,
+          `(
+            \`User\`.\`full_name\` LIKE ${like}
+            OR EXISTS (SELECT 1 FROM student_profiles sp WHERE sp.user_id = \`User\`.\`id\` AND (sp.headline LIKE ${like} OR sp.bio LIKE ${like} OR sp.desired_position LIKE ${like} OR sp.province LIKE ${like}))
+            OR EXISTS (SELECT 1 FROM student_educations se JOIN universities u ON u.id = se.university_id JOIN majors mj ON mj.id = se.major_id WHERE se.student_id = \`User\`.\`id\` AND (u.name LIKE ${like} OR mj.name LIKE ${like} OR se.degree LIKE ${like}))
+            OR EXISTS (SELECT 1 FROM student_skills ss JOIN skills s ON s.id = ss.skill_id WHERE ss.student_id = \`User\`.\`id\` AND s.name LIKE ${like})
+            OR EXISTS (SELECT 1 FROM student_experiences sx WHERE sx.student_id = \`User\`.\`id\` AND (sx.company_name LIKE ${like} OR sx.position LIKE ${like} OR sx.description LIKE ${like}))
+            OR EXISTS (SELECT 1 FROM student_projects pj WHERE pj.student_id = \`User\`.\`id\` AND (pj.name LIKE ${like} OR pj.role LIKE ${like} OR pj.description LIKE ${like}))
+          )`,
         ),
       );
     }

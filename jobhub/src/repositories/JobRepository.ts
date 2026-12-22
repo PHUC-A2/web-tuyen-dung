@@ -300,7 +300,9 @@ export class JobRepository {
 
   /**
    * T09.1 — danh sách tin công khai: chỉ tin PUBLISHED còn hạn (BR04) kèm đầy đủ
-   * bộ lọc (từ khóa FULLTEXT, ngành, kỹ năng, địa điểm, mức lương, hình thức, cấp bậc).
+   * bộ lọc (ngành, kỹ năng, địa điểm, mức lương, hình thức, cấp bậc). Từ khóa được
+   * đối chiếu trên mọi tiêu chí của tin (tiêu đề, mô tả, yêu cầu, quyền lợi, địa điểm,
+   * tên doanh nghiệp, ngành nghề, kỹ năng và ngành học liên quan).
    */
   static async listPublic(query: JobListQuery): Promise<{ rows: Job[]; count: number }> {
     const conditions: WhereOptions[] = [
@@ -328,14 +330,26 @@ export class JobRepository {
     if (query.skillIds && query.skillIds.length > 0) {
       const ids = query.skillIds.map((id) => Number(id)).join(',');
       conditions.push(
-        literal(`jobs.id IN (SELECT job_id FROM job_skills WHERE skill_id IN (${ids}))`),
+        literal(`\`Job\`.\`id\` IN (SELECT job_id FROM job_skills WHERE skill_id IN (${ids}))`),
       );
     }
 
     if (query.keyword) {
+      const like = sqlEscape(`%${query.keyword}%`);
       conditions.push(
         literal(
-          `MATCH(\`Job\`.\`title\`, \`Job\`.\`description\`) AGAINST (${sqlEscape(query.keyword)} IN NATURAL LANGUAGE MODE)`,
+          `(
+            \`Job\`.\`title\` LIKE ${like}
+            OR \`Job\`.\`description\` LIKE ${like}
+            OR \`Job\`.\`requirements\` LIKE ${like}
+            OR \`Job\`.\`benefits\` LIKE ${like}
+            OR \`Job\`.\`location\` LIKE ${like}
+            OR \`Job\`.\`province\` LIKE ${like}
+            OR EXISTS (SELECT 1 FROM companies c WHERE c.id = \`Job\`.\`company_id\` AND c.name LIKE ${like})
+            OR EXISTS (SELECT 1 FROM industries i WHERE i.id = \`Job\`.\`industry_id\` AND i.name LIKE ${like})
+            OR EXISTS (SELECT 1 FROM job_skills js JOIN skills s ON s.id = js.skill_id WHERE js.job_id = \`Job\`.\`id\` AND s.name LIKE ${like})
+            OR EXISTS (SELECT 1 FROM job_majors jm JOIN majors m ON m.id = jm.major_id WHERE jm.job_id = \`Job\`.\`id\` AND m.name LIKE ${like})
+          )`,
         ),
       );
     }

@@ -72,7 +72,7 @@ export function JobSearchSection({
   skills: CatalogOptionDto[];
 }) {
   const toast = useToast();
-  const { keyword: headerKeyword, setKeyword: setHeaderKeyword } = useSearch();
+  const { keyword: headerKeyword, setKeyword: setHeaderKeyword, mode } = useSearch();
   const [filters, setFilters] = useState<FilterState>({
     keyword: initialFilters.keyword ?? '',
     industryId: initialFilters.industryId ? String(initialFilters.industryId) : '',
@@ -151,6 +151,8 @@ export function JobSearchSection({
       return;
     }
     const trimmed = headerKeyword.trim();
+    // Nhà tuyển dụng tìm ứng viên (panel ở Header) nên không lọc lại danh sách việc làm tại đây.
+    if (mode === 'candidate') return;
     if (trimmed === appliedRef.current.keyword) return;
     void fetchJobs({ ...appliedRef.current, keyword: trimmed }, 1);
     // eslint-disable-next-line react-hooks/exhaustive-deps
