@@ -72,7 +72,7 @@ export const DASHBOARD_NAV: SidebarNavGroup[] = [
   {
     title: 'Hồ sơ & CV',
     items: [
-      { key: 'profile', label: 'Hồ sơ của tôi', href: '/dashboard/profile', icon: User },
+      { key: 'profile', label: 'Hồ sơ của tôi', href: '/profile', icon: User },
       { key: 'resumes', label: 'CV của tôi', href: '/dashboard/resumes', icon: FileText },
     ],
   },

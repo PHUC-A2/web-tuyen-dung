@@ -3,3 +3,9 @@
  * Route Handler trong `src/app/api/**` chỉ giao tiếp với tầng này.
  */
 export { AuthController } from './AuthController';
+export { ProfileController } from './ProfileController';
+export { EducationController } from './EducationController';
+export { StudentSkillController } from './StudentSkillController';
+export { ExperienceController } from './ExperienceController';
+export { ProjectController } from './ProjectController';
+export { WorkPreferenceController } from './WorkPreferenceController';

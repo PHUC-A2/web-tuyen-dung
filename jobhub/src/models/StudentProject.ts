@@ -4,8 +4,10 @@ import {
   InferAttributes,
   InferCreationAttributes,
   Model,
+  NonAttribute,
 } from 'sequelize';
 import { sequelize } from '@/lib/database';
+import type { Skill } from './Skill';
 
 /** Bảng 12: `student_projects` — Dự án và Portfolio của sinh viên. */
 export class StudentProject extends Model<
@@ -25,6 +27,8 @@ export class StudentProject extends Model<
   declare isFeatured: CreationOptional<boolean>;
   declare createdAt: CreationOptional<Date>;
   declare updatedAt: CreationOptional<Date>;
+  /** Kỹ năng gắn với dự án qua `project_skills` (T05.3). */
+  declare skills?: NonAttribute<Skill[]>;
 }
 
 StudentProject.init(

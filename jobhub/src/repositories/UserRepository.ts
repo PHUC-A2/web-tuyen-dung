@@ -49,4 +49,22 @@ export class UserRepository {
   static async updateStatus(id: number, status: UserStatus): Promise<void> {
     await User.update({ status }, { where: { id } });
   }
+
+  /**
+   * Cập nhật thông tin hiển thị của hồ sơ (T04.1): họ tên, số điện thoại và ảnh đại diện.
+   * `avatarUrl` chỉ được ghi khi được truyền vào (tránh ghi đè khi không đổi ảnh).
+   */
+  static async updateProfileInfo(
+    id: number,
+    input: { fullName: string; phone: string | null; avatarUrl?: string | null },
+  ): Promise<void> {
+    await User.update(
+      {
+        fullName: input.fullName,
+        phone: input.phone,
+        ...(input.avatarUrl !== undefined ? { avatarUrl: input.avatarUrl } : {}),
+      },
+      { where: { id } },
+    );
+  }
 }

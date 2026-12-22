@@ -1,7 +1,18 @@
-import { USER_ROLES, type UserRole } from '@/types/enums';
+import {
+  EXPERIENCE_EMPLOYMENT_TYPES,
+  PROFILE_VISIBILITIES,
+  PROFICIENCIES,
+  USER_ROLES,
+  WORK_MODES,
+  type ExperienceEmploymentType,
+  type Proficiency,
+  type ProfileVisibility,
+  type UserRole,
+  type WorkMode,
+} from '@/types/enums';
 
 /**
- * Kiểm tra dữ liệu biểu mẫu xác thực (dùng chung cho client và server).
+ * Kiểm tra dữ liệu biểu mẫu (dùng chung cho client và server).
  * Toàn bộ thông báo lỗi bằng tiếng Việt theo quy ước UI/UX của dự án.
  */
 
@@ -229,6 +240,462 @@ export function validateChangePasswordInput(input: Record<string, unknown>): Val
   }
 
   return { values: { currentPassword, newPassword }, errors };
+}
+
+/* -------------------------------------------------------------------------- */
+/* Hồ sơ sinh viên (T04.1) & Học vấn (T04.2)                                  */
+/* -------------------------------------------------------------------------- */
+
+const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
+const PHONE_PATTERN = /^[0-9+\-\s().]{8,20}$/;
+const CURRENCY_PATTERN = /^[A-Z]{3}$/;
+const CURRENT_YEAR = new Date().getFullYear();
+
+/** Chuỗi tùy chọn: rỗng → null, vượt độ dài → đánh dấu lỗi qua tham số trả về. */
+function asOptionalString(value: unknown, maxLength: number, label: string): { value: string | null; error?: string } {
+  const raw = asString(value);
+  if (!raw) return { value: null };
+  if (raw.length > maxLength) {
+    return { value: null, error: `${label} không được vượt quá ${maxLength} ký tự.` };
+  }
+  return { value: raw };
+}
+
+/** Số tùy chọn; trả về NaN khi giá trị không phải số để validator báo lỗi. */
+function asOptionalNumber(value: unknown): number | null {
+  if (value === null || value === undefined) return null;
+  if (typeof value === 'number') return Number.isFinite(value) ? value : Number.NaN;
+  const raw = String(value).trim();
+  if (raw === '') return null;
+  return Number(raw);
+}
+
+/** Số nguyên dương bắt buộc (dùng cho các khóa ngoại danh mục). */
+function asRequiredId(value: unknown): number | null {
+  const parsed = asOptionalNumber(value);
+  if (parsed === null || !Number.isInteger(parsed) || parsed <= 0) return null;
+  return parsed;
+}
+
+/** Ngày dạng `YYYY-MM-DD`; `valid=false` khi sai định dạng. */
+function parseDate(value: unknown): { value: string | null; valid: boolean } {
+  const raw = asString(value);
+  if (!raw) return { value: null, valid: true };
+  if (!DATE_PATTERN.test(raw)) return { value: null, valid: false };
+  const parsed = new Date(`${raw}T00:00:00.000Z`);
+  if (Number.isNaN(parsed.getTime())) return { value: null, valid: false };
+  return { value: raw, valid: true };
+}
+
+/** URL http(s) hoặc đường dẫn nội bộ `/uploads/...` (ảnh dự án). */
+export function isValidUrl(value: string, allowInternalPath = false): boolean {
+  if (allowInternalPath && value.startsWith('/uploads/')) return true;
+  try {
+    const url = new URL(value);
+    return url.protocol === 'http:' || url.protocol === 'https:';
+  } catch {
+    return false;
+  }
+}
+
+/** Danh sách id số nguyên dương, tự loại bỏ trùng lặp. */
+function asIdList(value: unknown): number[] {
+  if (!Array.isArray(value)) return [];
+  const result: number[] = [];
+  for (const item of value) {
+    const parsed = asOptionalNumber(item);
+    if (parsed !== null && Number.isInteger(parsed) && parsed > 0 && !result.includes(parsed)) {
+      result.push(parsed);
+    }
+  }
+  return result;
+}
+
+export interface ProfileValues {
+  fullName: string;
+  phone: string | null;
+  headline: string | null;
+  bio: string | null;
+  address: string | null;
+  province: string | null;
+  desiredPosition: string | null;
+  desiredSalaryMin: number | null;
+  desiredSalaryMax: number | null;
+  salaryCurrency: string;
+  profileVisibility: ProfileVisibility;
+}
+
+/** T04.1 — hồ sơ cá nhân: thông tin tài khoản (full_name/phone) và định hướng nghề nghiệp. */
+export function validateProfileInput(input: Record<string, unknown>): ValidationResult<ProfileValues> {
+  const errors: FieldErrors = {};
+
+  const fullName = asString(input.fullName);
+  if (!fullName) {
+    errors.fullName = 'Vui lòng nhập họ và tên.';
+  } else if (fullName.length > 150) {
+    errors.fullName = 'Họ và tên không được vượt quá 150 ký tự.';
+  }
+
+  const phoneRaw = asString(input.phone);
+  let phone: string | null = null;
+  if (phoneRaw) {
+    if (!PHONE_PATTERN.test(phoneRaw)) {
+      errors.phone = 'Số điện thoại không hợp lệ.';
+    } else {
+      phone = phoneRaw;
+    }
+  }
+
+  const headline = asOptionalString(input.headline, 255, 'Tiêu đề hồ sơ');
+  if (headline.error) errors.headline = headline.error;
+  const bio = asOptionalString(input.bio, 2000, 'Giới thiệu bản thân');
+  if (bio.error) errors.bio = bio.error;
+  const address = asOptionalString(input.address, 500, 'Địa chỉ');
+  if (address.error) errors.address = address.error;
+  const province = asOptionalString(input.province, 100, 'Tỉnh/Thành phố');
+  if (province.error) errors.province = province.error;
+  const desiredPosition = asOptionalString(input.desiredPosition, 255, 'Vị trí mong muốn');
+  if (desiredPosition.error) errors.desiredPosition = desiredPosition.error;
+
+  const desiredSalaryMin = asOptionalNumber(input.desiredSalaryMin);
+  const desiredSalaryMax = asOptionalNumber(input.desiredSalaryMax);
+
+  if (desiredSalaryMin !== null && (Number.isNaN(desiredSalaryMin) || desiredSalaryMin < 0)) {
+    errors.desiredSalaryMin = 'Mức lương tối thiểu phải là số không âm.';
+  }
+  if (desiredSalaryMax !== null && (Number.isNaN(desiredSalaryMax) || desiredSalaryMax < 0)) {
+    errors.desiredSalaryMax = 'Mức lương tối đa phải là số không âm.';
+  }
+  if (
+    !errors.desiredSalaryMin &&
+    !errors.desiredSalaryMax &&
+    desiredSalaryMin !== null &&
+    desiredSalaryMax !== null &&
+    desiredSalaryMin > desiredSalaryMax
+  ) {
+    errors.desiredSalaryMax = 'Mức lương tối đa phải lớn hơn hoặc bằng mức lương tối thiểu.';
+  }
+
+  const salaryCurrency = (asString(input.salaryCurrency) || 'VND').toUpperCase();
+  if (!CURRENCY_PATTERN.test(salaryCurrency)) {
+    errors.salaryCurrency = 'Đơn vị tiền tệ phải gồm 3 ký tự (ví dụ: VND).';
+  }
+
+  const visibilityRaw = asString(input.profileVisibility).toUpperCase();
+  if (!PROFILE_VISIBILITIES.includes(visibilityRaw as ProfileVisibility)) {
+    errors.profileVisibility = 'Chế độ hiển thị hồ sơ không hợp lệ.';
+  }
+
+  return {
+    values: {
+      fullName,
+      phone,
+      headline: headline.value,
+      bio: bio.value,
+      address: address.value,
+      province: province.value,
+      desiredPosition: desiredPosition.value,
+      desiredSalaryMin,
+      desiredSalaryMax,
+      salaryCurrency,
+      profileVisibility: (visibilityRaw as ProfileVisibility) || 'EMPLOYERS',
+    },
+    errors,
+  };
+}
+
+export interface EducationValues {
+  universityId: number;
+  majorId: number;
+  degree: string | null;
+  studyYear: number | null;
+  startYear: number;
+  endYear: number | null;
+  isCurrent: boolean;
+  description: string | null;
+}
+
+/** T04.2 — quá trình học vấn: một hồ sơ có thể có nhiều mục học vấn. */
+export function validateEducationInput(input: Record<string, unknown>): ValidationResult<EducationValues> {
+  const errors: FieldErrors = {};
+
+  const universityId = asRequiredId(input.universityId);
+  if (universityId === null) errors.universityId = 'Vui lòng chọn trường học.';
+
+  const majorId = asRequiredId(input.majorId);
+  if (majorId === null) errors.majorId = 'Vui lòng chọn ngành học.';
+
+  const degree = asOptionalString(input.degree, 100, 'Bằng cấp');
+  if (degree.error) errors.degree = degree.error;
+
+  const studyYear = asOptionalNumber(input.studyYear);
+  if (studyYear !== null && (!Number.isInteger(studyYear) || studyYear < 1 || studyYear > 10)) {
+    errors.studyYear = 'Năm học hiện tại phải là số nguyên từ 1 đến 10.';
+  }
+
+  const startYearRaw = asOptionalNumber(input.startYear);
+  const startYearValid = startYearRaw !== null && Number.isInteger(startYearRaw);
+  if (!startYearValid) {
+    errors.startYear = 'Vui lòng nhập năm bắt đầu.';
+  } else if (startYearRaw < 1950 || startYearRaw > CURRENT_YEAR + 10) {
+    errors.startYear = 'Năm bắt đầu không hợp lệ.';
+  }
+
+  const isCurrent = input.isCurrent === true || input.isCurrent === 'true';
+  let endYear = asOptionalNumber(input.endYear);
+  if (endYear !== null && !Number.isInteger(endYear)) {
+    errors.endYear = 'Năm kết thúc không hợp lệ.';
+    endYear = null;
+  }
+
+  if (isCurrent) {
+    // Đang học: không có năm kết thúc.
+    endYear = null;
+  } else if (endYear === null && !errors.endYear) {
+    errors.endYear = 'Vui lòng nhập năm kết thúc hoặc đánh dấu đang theo học.';
+  } else if (endYear !== null && startYearValid && endYear < startYearRaw) {
+    errors.endYear = 'Năm kết thúc phải lớn hơn hoặc bằng năm bắt đầu.';
+  }
+
+  const description = asOptionalString(input.description, 2000, 'Mô tả');
+  if (description.error) errors.description = description.error;
+
+  return {
+    values: {
+      universityId: universityId ?? 0,
+      majorId: majorId ?? 0,
+      degree: degree.value,
+      studyYear,
+      startYear: startYearValid ? (startYearRaw as number) : 0,
+      endYear,
+      isCurrent,
+      description: description.value,
+    },
+    errors,
+  };
+}
+
+/* -------------------------------------------------------------------------- */
+/* Kỹ năng, Kinh nghiệm, Dự án & Hình thức làm việc (T05)                     */
+/* -------------------------------------------------------------------------- */
+
+export interface StudentSkillValues {
+  skillId: number;
+  proficiency: Proficiency;
+  yearsExperience: number;
+}
+
+/** T05.1 — kỹ năng của sinh viên: chống trùng ở tầng Service. */
+export function validateStudentSkillInput(
+  input: Record<string, unknown>,
+): ValidationResult<StudentSkillValues> {
+  const errors: FieldErrors = {};
+
+  const skillId = asRequiredId(input.skillId);
+  if (skillId === null) errors.skillId = 'Vui lòng chọn kỹ năng.';
+
+  const proficiencyRaw = asString(input.proficiency).toUpperCase();
+  if (!PROFICIENCIES.includes(proficiencyRaw as Proficiency)) {
+    errors.proficiency = 'Trình độ kỹ năng không hợp lệ.';
+  }
+
+  const yearsExperienceRaw = asOptionalNumber(input.yearsExperience);
+  const yearsExperience = yearsExperienceRaw ?? 0;
+  if (Number.isNaN(yearsExperience) || yearsExperience < 0 || yearsExperience > 60) {
+    errors.yearsExperience = 'Số năm kinh nghiệm phải là số từ 0 đến 60.';
+  }
+
+  return {
+    values: {
+      skillId: skillId ?? 0,
+      proficiency: (proficiencyRaw as Proficiency) || 'BEGINNER',
+      yearsExperience: Number.isNaN(yearsExperience) ? 0 : yearsExperience,
+    },
+    errors,
+  };
+}
+
+export interface ExperienceValues {
+  companyName: string;
+  position: string;
+  employmentType: ExperienceEmploymentType;
+  description: string | null;
+  startDate: string;
+  endDate: string | null;
+  isCurrent: boolean;
+}
+
+/** T05.2 — kinh nghiệm làm việc: end_date ≥ start_date, is_current loại trừ end_date. */
+export function validateExperienceInput(
+  input: Record<string, unknown>,
+): ValidationResult<ExperienceValues> {
+  const errors: FieldErrors = {};
+
+  const companyName = asString(input.companyName);
+  if (!companyName) {
+    errors.companyName = 'Vui lòng nhập tên công ty.';
+  } else if (companyName.length > 255) {
+    errors.companyName = 'Tên công ty không được vượt quá 255 ký tự.';
+  }
+
+  const position = asString(input.position);
+  if (!position) {
+    errors.position = 'Vui lòng nhập vị trí công việc.';
+  } else if (position.length > 255) {
+    errors.position = 'Vị trí công việc không được vượt quá 255 ký tự.';
+  }
+
+  const employmentTypeRaw = asString(input.employmentType).toUpperCase();
+  if (!EXPERIENCE_EMPLOYMENT_TYPES.includes(employmentTypeRaw as ExperienceEmploymentType)) {
+    errors.employmentType = 'Hình thức làm việc không hợp lệ.';
+  }
+
+  const description = asOptionalString(input.description, 2000, 'Mô tả');
+  if (description.error) errors.description = description.error;
+
+  const startDate = parseDate(input.startDate);
+  if (!startDate.value) {
+    errors.startDate = startDate.valid ? 'Vui lòng nhập ngày bắt đầu.' : 'Ngày bắt đầu không hợp lệ.';
+  }
+
+  const isCurrent = input.isCurrent === true || input.isCurrent === 'true';
+  const endDate = parseDate(input.endDate);
+
+  if (isCurrent) {
+    // Đang làm việc: không có ngày kết thúc.
+  } else if (!endDate.valid) {
+    errors.endDate = 'Ngày kết thúc không hợp lệ.';
+  } else if (!endDate.value) {
+    errors.endDate = 'Vui lòng nhập ngày kết thúc hoặc đánh dấu đang làm việc.';
+  } else if (startDate.value && endDate.value < startDate.value) {
+    errors.endDate = 'Ngày kết thúc phải lớn hơn hoặc bằng ngày bắt đầu.';
+  }
+
+  return {
+    values: {
+      companyName,
+      position,
+      employmentType: (employmentTypeRaw as ExperienceEmploymentType) || 'INTERNSHIP',
+      description: description.value,
+      startDate: startDate.value ?? '',
+      endDate: isCurrent ? null : endDate.value,
+      isCurrent,
+    },
+    errors,
+  };
+}
+
+export interface ProjectValues {
+  name: string;
+  description: string | null;
+  role: string | null;
+  githubUrl: string | null;
+  demoUrl: string | null;
+  imageUrl: string | null;
+  startDate: string | null;
+  endDate: string | null;
+  isFeatured: boolean;
+  skillIds: number[];
+}
+
+/** T05.3 — dự án & portfolio: kiểm tra URL và liên kết nhiều kỹ năng. */
+export function validateProjectInput(input: Record<string, unknown>): ValidationResult<ProjectValues> {
+  const errors: FieldErrors = {};
+
+  const name = asString(input.name);
+  if (!name) {
+    errors.name = 'Vui lòng nhập tên dự án.';
+  } else if (name.length > 255) {
+    errors.name = 'Tên dự án không được vượt quá 255 ký tự.';
+  }
+
+  const description = asOptionalString(input.description, 2000, 'Mô tả');
+  if (description.error) errors.description = description.error;
+
+  const role = asOptionalString(input.role, 150, 'Vai trò');
+  if (role.error) errors.role = role.error;
+
+  const githubUrl = asOptionalString(input.githubUrl, 500, 'Liên kết GitHub');
+  if (githubUrl.error) errors.githubUrl = githubUrl.error;
+  else if (githubUrl.value && !isValidUrl(githubUrl.value)) {
+    errors.githubUrl = 'Liên kết GitHub không hợp lệ.';
+  }
+
+  const demoUrl = asOptionalString(input.demoUrl, 500, 'Liên kết demo');
+  if (demoUrl.error) errors.demoUrl = demoUrl.error;
+  else if (demoUrl.value && !isValidUrl(demoUrl.value)) {
+    errors.demoUrl = 'Liên kết demo không hợp lệ.';
+  }
+
+  const imageUrl = asOptionalString(input.imageUrl, 500, 'Ảnh dự án');
+  if (imageUrl.error) errors.imageUrl = imageUrl.error;
+  else if (imageUrl.value && !isValidUrl(imageUrl.value, true)) {
+    errors.imageUrl = 'Ảnh dự án không hợp lệ.';
+  }
+
+  const startDate = parseDate(input.startDate);
+  if (!startDate.valid) errors.startDate = 'Ngày bắt đầu không hợp lệ.';
+  const endDate = parseDate(input.endDate);
+  if (!endDate.valid) errors.endDate = 'Ngày kết thúc không hợp lệ.';
+  if (startDate.value && endDate.value && endDate.value < startDate.value) {
+    errors.endDate = 'Ngày kết thúc phải lớn hơn hoặc bằng ngày bắt đầu.';
+  }
+
+  const isFeatured = input.isFeatured === true || input.isFeatured === 'true';
+
+  return {
+    values: {
+      name,
+      description: description.value,
+      role: role.value,
+      githubUrl: githubUrl.value,
+      demoUrl: demoUrl.value,
+      imageUrl: imageUrl.value,
+      startDate: startDate.value,
+      endDate: endDate.value,
+      isFeatured,
+      skillIds: asIdList(input.skillIds),
+    },
+    errors,
+  };
+}
+
+export interface WorkPreferenceValues {
+  workModes: WorkMode[];
+}
+
+/** T05.4 — hình thức làm việc mong muốn: cho phép nhiều lựa chọn, không trùng. */
+export function validateWorkPreferenceInput(
+  input: Record<string, unknown>,
+): ValidationResult<WorkPreferenceValues> {
+  const errors: FieldErrors = {};
+  const rawList = Array.isArray(input.workModes) ? input.workModes : [];
+  const workModes: WorkMode[] = [];
+
+  for (const item of rawList) {
+    const mode = asString(item).toUpperCase();
+    if (!WORK_MODES.includes(mode as WorkMode)) {
+      errors.workModes = 'Hình thức làm việc không hợp lệ.';
+      continue;
+    }
+    if (!workModes.includes(mode as WorkMode)) {
+      workModes.push(mode as WorkMode);
+    }
+  }
+
+  return { values: { workModes }, errors };
+}
+
+/** Một hình thức làm việc đơn lẻ (dùng cho POST/DELETE). */
+export function validateWorkModeInput(input: Record<string, unknown>): ValidationResult<{ workMode: WorkMode }> {
+  const errors: FieldErrors = {};
+  const mode = asString(input.workMode).toUpperCase();
+
+  if (!WORK_MODES.includes(mode as WorkMode)) {
+    errors.workMode = 'Hình thức làm việc không hợp lệ.';
+  }
+
+  return { values: { workMode: (mode as WorkMode) || 'ONSITE' }, errors };
 }
 
 export function hasErrors(errors: FieldErrors): boolean {

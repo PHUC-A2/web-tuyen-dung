@@ -46,6 +46,18 @@ export async function readJsonBody<T>(request: Request): Promise<T> {
   }
 }
 
+/** Đọc tham số đường dẫn dạng số nguyên dương; ném 404 khi giá trị không hợp lệ. */
+export function parsePositiveId(
+  value: string,
+  notFoundMessage = 'Không tìm thấy dữ liệu yêu cầu.',
+): number {
+  const id = Number.parseInt(value, 10);
+  if (!Number.isInteger(id) || id <= 0) {
+    throw new ApiError(404, notFoundMessage);
+  }
+  return id;
+}
+
 export function getClientIp(request: Request): string | undefined {
   const forwarded = request.headers.get('x-forwarded-for');
   if (forwarded) {

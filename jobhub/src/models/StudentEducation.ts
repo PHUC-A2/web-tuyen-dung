@@ -4,8 +4,11 @@ import {
   InferAttributes,
   InferCreationAttributes,
   Model,
+  NonAttribute,
 } from 'sequelize';
 import { sequelize } from '@/lib/database';
+import type { Major } from './Major';
+import type { University } from './University';
 
 /** Bảng 9: `student_educations` — Quá trình học vấn của sinh viên. */
 export class StudentEducation extends Model<
@@ -24,6 +27,9 @@ export class StudentEducation extends Model<
   declare description: string | null;
   declare createdAt: CreationOptional<Date>;
   declare updatedAt: CreationOptional<Date>;
+  /** Quan hệ kèm theo khi truy vấn `include` (T04.2). */
+  declare university?: NonAttribute<University>;
+  declare major?: NonAttribute<Major>;
 }
 
 StudentEducation.init(

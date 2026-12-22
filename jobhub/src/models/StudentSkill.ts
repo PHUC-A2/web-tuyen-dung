@@ -4,9 +4,11 @@ import {
   InferAttributes,
   InferCreationAttributes,
   Model,
+  NonAttribute,
 } from 'sequelize';
 import { sequelize } from '@/lib/database';
 import { PROFICIENCIES, type Proficiency } from '@/types/enums';
+import type { Skill } from './Skill';
 
 /**
  * Bảng 10: `student_skills` — Kỹ năng của sinh viên.
@@ -22,6 +24,8 @@ export class StudentSkill extends Model<
   declare proficiency: Proficiency;
   declare yearsExperience: CreationOptional<string>;
   declare createdAt: CreationOptional<Date>;
+  /** Quan hệ kèm theo khi truy vấn `include` (T05.1). */
+  declare skill?: NonAttribute<Skill>;
 }
 
 StudentSkill.init(

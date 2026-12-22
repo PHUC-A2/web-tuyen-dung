@@ -95,7 +95,7 @@ export function DashboardShell({ variant, title, userName = 'Người dùng', br
                   key: 'profile',
                   label: 'Hồ sơ cá nhân',
                   icon: <User className="h-4 w-4" aria-hidden="true" />,
-                  onClick: () => router.push(variant === 'admin' ? '/admin' : '/dashboard/profile'),
+                  onClick: () => router.push(variant === 'admin' ? '/admin' : '/profile'),
                 },
                 {
                   key: 'settings',

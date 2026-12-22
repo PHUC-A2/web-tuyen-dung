@@ -4,3 +4,10 @@
 export { OtpService } from './OtpService';
 export { AuthService, toPublicUser } from './AuthService';
 export type { LoginResult, RefreshResult } from './AuthService';
+export { ProfileService } from './ProfileService';
+export { EducationService } from './EducationService';
+export { StudentSkillService } from './StudentSkillService';
+export { ExperienceService } from './ExperienceService';
+export { ProjectService } from './ProjectService';
+export { WorkPreferenceService } from './WorkPreferenceService';
+export { CatalogService } from './CatalogService';

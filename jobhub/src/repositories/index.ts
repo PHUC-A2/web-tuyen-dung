@@ -9,3 +9,27 @@ export { OtpRepository } from './OtpRepository';
 export type { CreateOtpChallengeInput } from './OtpRepository';
 export { AuditLogRepository } from './AuditLogRepository';
 export type { CreateAuditLogInput } from './AuditLogRepository';
+export { StudentProfileRepository } from './StudentProfileRepository';
+export type { UpsertStudentProfileInput } from './StudentProfileRepository';
+export { StudentEducationRepository } from './StudentEducationRepository';
+export type {
+  CreateStudentEducationInput,
+  UpdateStudentEducationInput,
+} from './StudentEducationRepository';
+export { StudentSkillRepository } from './StudentSkillRepository';
+export type {
+  CreateStudentSkillInput,
+  UpdateStudentSkillInput,
+} from './StudentSkillRepository';
+export { StudentExperienceRepository } from './StudentExperienceRepository';
+export type {
+  CreateStudentExperienceInput,
+  UpdateStudentExperienceInput,
+} from './StudentExperienceRepository';
+export { StudentProjectRepository } from './StudentProjectRepository';
+export type {
+  CreateStudentProjectInput,
+  UpdateStudentProjectInput,
+} from './StudentProjectRepository';
+export { StudentWorkPreferenceRepository } from './StudentWorkPreferenceRepository';
+export { CatalogRepository } from './CatalogRepository';

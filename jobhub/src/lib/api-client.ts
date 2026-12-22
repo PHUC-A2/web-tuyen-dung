@@ -33,13 +33,15 @@ interface ApiEnvelope<T> {
 
 export async function apiRequest<T>(path: string, options: ApiRequestOptions = {}): Promise<T> {
   const { method = 'GET', body } = options;
+  // FormData (kèm tệp) gửi nguyên dạng; để trình duyệt tự đặt Content-Type có boundary.
+  const isFormData = typeof FormData !== 'undefined' && body instanceof FormData;
 
   let response: Response;
   try {
     response = await fetch(path, {
       method,
-      headers: body ? { 'Content-Type': 'application/json' } : undefined,
-      body: body === undefined ? undefined : JSON.stringify(body),
+      headers: isFormData || !body ? undefined : { 'Content-Type': 'application/json' },
+      body: body === undefined ? undefined : isFormData ? body : JSON.stringify(body),
       credentials: 'same-origin',
     });
   } catch {
