@@ -8,9 +8,18 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
  *
  * Mock toàn bộ Repository để kiểm thử nghiệp vụ mà không cần CSDL thật.
  */
+vi.mock('@/lib/database', () => ({
+  sequelize: { transaction: vi.fn(async (callback: (t: unknown) => Promise<unknown>) => callback({})) },
+}));
+
 vi.mock('@/repositories', () => ({
   AuditLogRepository: { create: vi.fn() },
-  MatchingConfigurationRepository: { findActive: vi.fn() },
+  MatchingConfigurationRepository: {
+    findActive: vi.fn(),
+    getMaxVersion: vi.fn(),
+    deactivateAll: vi.fn(),
+    create: vi.fn(),
+  },
   MatchingRepository: {
     listActiveJobs: vi.fn(),
     findActiveJob: vi.fn(),
@@ -305,6 +314,59 @@ describe('T11 — MatchingService.getConfig', () => {
   it('ném 500 khi chưa có cấu hình Matching đang áp dụng', async () => {
     vi.mocked(MatchingConfigurationRepository.findActive).mockResolvedValue(null);
     await expectApiError(MatchingService.getConfig(), 500);
+  });
+});
+
+describe('T19.1 — MatchingService.saveConfig', () => {
+  const VALID_INPUT = {
+    weights: { skill: 40, major: 20, level: 15, workMode: 10, location: 10, portfolio: 5 },
+    thresholds: { veryHigh: 85, good: 70, fair: 50 },
+  };
+
+  it('ném 422 khi tổng trọng số khác 100', async () => {
+    await expectApiError(
+      MatchingService.saveConfig(7, { ...VALID_INPUT, weights: { ...VALID_INPUT.weights, skill: 50 } }, CONTEXT),
+      422,
+    );
+    expect(MatchingConfigurationRepository.create).not.toHaveBeenCalled();
+  });
+
+  it('ném 422 khi ngưỡng không giảm dần', async () => {
+    await expectApiError(
+      MatchingService.saveConfig(
+        7,
+        { ...VALID_INPUT, thresholds: { veryHigh: 60, good: 70, fair: 50 } },
+        CONTEXT,
+      ),
+      422,
+    );
+    expect(MatchingConfigurationRepository.create).not.toHaveBeenCalled();
+  });
+
+  it('lưu thành công: tạo version mới, vô hiệu hóa bản cũ và ghi audit', async () => {
+    vi.mocked(MatchingConfigurationRepository.getMaxVersion).mockResolvedValue(1);
+    vi.mocked(MatchingConfigurationRepository.create).mockResolvedValue(
+      makeConfig({ id: 2, version: 2, isActive: true }),
+    );
+
+    const result = await MatchingService.saveConfig(7, VALID_INPUT, CONTEXT);
+
+    expect(MatchingConfigurationRepository.deactivateAll).toHaveBeenCalled();
+    expect(MatchingConfigurationRepository.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        version: 2,
+        skillWeight: 40,
+        majorWeight: 20,
+        isActive: true,
+        createdBy: 7,
+      }),
+      expect.anything(),
+    );
+    expect(AuditLogRepository.create).toHaveBeenCalledWith(
+      expect.objectContaining({ action: 'MATCHING_CONFIG_UPDATED', entityId: 2 }),
+    );
+    expect(result.version).toBe(2);
+    expect(result.weights).toEqual(WEIGHTS);
   });
 });
 

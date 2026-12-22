@@ -1,10 +1,12 @@
 import { ApiError } from '@/lib/http';
 import {
   hasErrors,
+  validateMatchingConfigInput,
   validateMatchingRecalculateInput,
   type MatchingCandidateSuggestionValues,
   type MatchingRecalculateValues,
 } from '@/lib/validation';
+import { sequelize } from '@/lib/database';
 import type {
   Job,
   JobMajor,
@@ -214,6 +216,60 @@ export class MatchingService {
   static async getConfig(): Promise<MatchingConfigDto> {
     const config = await MatchingService.requireActiveConfig();
     return toConfigDto(config);
+  }
+
+  /**
+   * T19.1 — lưu cấu hình Matching mới: kiểm tra tổng trọng số = 100 và ngưỡng giảm dần,
+   * tạo một `version` mới rồi vô hiệu hóa toàn bộ cấu hình cũ (chỉ còn 1 bản active) và ghi audit.
+   */
+  static async saveConfig(
+    adminId: number,
+    input: Record<string, unknown>,
+    context: RequestContext,
+  ): Promise<MatchingConfigDto> {
+    const { values, errors } = validateMatchingConfigInput(input);
+    if (hasErrors(errors)) {
+      throw new ApiError(422, 'Dữ liệu cấu hình Matching không hợp lệ.', errors);
+    }
+
+    const version = (await MatchingConfigurationRepository.getMaxVersion()) + 1;
+
+    const created = await sequelize.transaction(async (transaction) => {
+      await MatchingConfigurationRepository.deactivateAll(transaction);
+      return MatchingConfigurationRepository.create(
+        {
+          version,
+          skillWeight: values.weights.skill,
+          majorWeight: values.weights.major,
+          levelWeight: values.weights.level,
+          workModeWeight: values.weights.workMode,
+          locationWeight: values.weights.location,
+          portfolioWeight: values.weights.portfolio,
+          thresholdVeryHigh: values.thresholds.veryHigh,
+          thresholdGood: values.thresholds.good,
+          thresholdFair: values.thresholds.fair,
+          isActive: true,
+          createdBy: adminId,
+        },
+        transaction,
+      );
+    });
+
+    try {
+      await AuditLogRepository.create({
+        userId: adminId,
+        action: 'MATCHING_CONFIG_UPDATED',
+        entityType: 'matching_configuration',
+        entityId: created.id,
+        newValues: { version, weights: values.weights, thresholds: values.thresholds },
+        ipAddress: context.ipAddress ?? null,
+        userAgent: context.userAgent ?? null,
+      });
+    } catch (error) {
+      console.error('[audit] Không ghi được audit log cấu hình Matching:', error);
+    }
+
+    return toConfigDto(created);
   }
 
   /** Nạp tin (đang hoạt động) theo phạm vi tính lại; ném lỗi 404/409 rõ ràng. */

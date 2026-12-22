@@ -24,3 +24,6 @@ export { SavedCandidateService } from './SavedCandidateService';
 export { InvitationService } from './InvitationService';
 export { AdminUserService } from './AdminUserService';
 export { AdminCompanyService } from './AdminCompanyService';
+export { AdminJobService } from './AdminJobService';
+export { AdminCategoryService } from './AdminCategoryService';
+export { AdminReportService } from './AdminReportService';

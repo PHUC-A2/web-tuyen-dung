@@ -2,23 +2,31 @@ import { describe, expect, it } from 'vitest';
 import {
   hasErrors,
   isValidUrl,
+  validateAdminCatalogListQuery,
   validateAdminCompanyListQuery,
+  validateAdminJobListQuery,
+  validateAdminReportListQuery,
   validateAdminUserListQuery,
   validateAdminUserUpdateInput,
   validateApplicationInput,
   validateApplicationListQuery,
   validateApplicationStatusInput,
+  validateCatalogInput,
+  validateCatalogTypeParam,
   validateCompanyVerificationInput,
   validateEducationInput,
   validateExperienceInput,
   validateInvitationInput,
   validateInvitationListQuery,
   validateInvitationResponseInput,
+  validateJobModerationInput,
   validateMatchingCandidateSuggestionQuery,
+  validateMatchingConfigInput,
   validateMatchingSuggestionQuery,
   validateNotificationListQuery,
   validateProfileInput,
   validateProjectInput,
+  validateReportHandleInput,
   validateSavedCandidateInput,
   validateSavedCandidateListQuery,
   validateStudentSkillInput,
@@ -517,6 +525,154 @@ describe('T17.2 — validateCompanyVerificationInput', () => {
   it('báo lỗi khi quyết định xác minh không hợp lệ', () => {
     expect(validateCompanyVerificationInput({ decision: 'MAYBE' }).errors.decision).toBe(
       'Quyết định xác minh không hợp lệ.',
+    );
+  });
+});
+
+describe('T18.1 — validateAdminJobListQuery', () => {
+  it('mặc định phân trang 12 và đọc trạng thái + từ khóa', () => {
+    expect(validateAdminJobListQuery(new URLSearchParams())).toEqual({ page: 1, pageSize: 12 });
+    expect(validateAdminJobListQuery(new URLSearchParams('status=pending_approval&keyword=React'))).toEqual({
+      status: 'PENDING_APPROVAL',
+      keyword: 'React',
+      page: 1,
+      pageSize: 12,
+    });
+  });
+
+  it('bỏ qua trạng thái tin không hợp lệ', () => {
+    expect(validateAdminJobListQuery(new URLSearchParams('status=NOPE')).status).toBeUndefined();
+  });
+});
+
+describe('T18.1 — validateJobModerationInput', () => {
+  it('chấp nhận duyệt mà không cần lý do', () => {
+    const result = validateJobModerationInput({ decision: 'published' });
+    expect(result.errors).toEqual({});
+    expect(result.values).toEqual({ decision: 'PUBLISHED', rejectionReason: null });
+  });
+
+  it('bắt buộc lý do khi từ chối', () => {
+    expect(validateJobModerationInput({ decision: 'REJECTED' }).errors.rejectionReason).toBe(
+      'Vui lòng nhập lý do từ chối tin tuyển dụng.',
+    );
+  });
+
+  it('chấp nhận từ chối kèm lý do (đã trim)', () => {
+    const result = validateJobModerationInput({ decision: 'REJECTED', rejectionReason: '  Thiếu lương  ' });
+    expect(result.errors).toEqual({});
+    expect(result.values.rejectionReason).toBe('Thiếu lương');
+  });
+
+  it('báo lỗi khi quyết định không hợp lệ', () => {
+    expect(validateJobModerationInput({ decision: 'MAYBE' }).errors.decision).toBe(
+      'Quyết định kiểm duyệt không hợp lệ.',
+    );
+  });
+});
+
+describe('T18.2 — validateCatalogTypeParam', () => {
+  it('chấp nhận 4 loại danh mục hợp lệ và từ chối loại khác', () => {
+    expect(validateCatalogTypeParam('universities')).toBe('universities');
+    expect(validateCatalogTypeParam('majors')).toBe('majors');
+    expect(validateCatalogTypeParam('skills')).toBe('skills');
+    expect(validateCatalogTypeParam('industries')).toBe('industries');
+    expect(validateCatalogTypeParam('unknown')).toBeNull();
+  });
+});
+
+describe('T18.2 — validateAdminCatalogListQuery', () => {
+  it('mặc định phân trang 12 và đọc từ khóa + trạng thái hoạt động', () => {
+    expect(validateAdminCatalogListQuery(new URLSearchParams())).toEqual({ page: 1, pageSize: 12 });
+    expect(validateAdminCatalogListQuery(new URLSearchParams('isActive=false&keyword=CNTT'))).toEqual({
+      isActive: false,
+      keyword: 'CNTT',
+      page: 1,
+      pageSize: 12,
+    });
+  });
+});
+
+describe('T18.2 — validateCatalogInput', () => {
+  it('bắt buộc tên và giới hạn độ dài theo từng loại', () => {
+    expect(validateCatalogInput('majors', { name: '' }).errors.name).toBe('Vui lòng nhập tên danh mục.');
+    expect(validateCatalogInput('majors', { name: 'a'.repeat(151) }).errors.name).toBe(
+      'Tên danh mục không được vượt quá 150 ký tự.',
+    );
+    expect(validateCatalogInput('universities', { name: 'a'.repeat(200) }).errors.name).toBeUndefined();
+  });
+
+  it('chỉ bắt buộc nhóm kỹ năng với danh mục kỹ năng', () => {
+    expect(validateCatalogInput('skills', { name: 'React' }).errors.category).toBe('Vui lòng chọn nhóm kỹ năng.');
+    expect(validateCatalogInput('skills', { name: 'React', category: 'TECHNICAL' }).errors).toEqual({});
+    expect(validateCatalogInput('majors', { name: 'CNTT' }).errors).toEqual({});
+  });
+
+  it('mặc định isActive = true khi không truyền', () => {
+    expect(validateCatalogInput('majors', { name: 'CNTT' }).values.isActive).toBe(true);
+    expect(validateCatalogInput('majors', { name: 'CNTT', isActive: false }).values.isActive).toBe(false);
+  });
+});
+
+describe('T19.1 — validateMatchingConfigInput', () => {
+  const VALID = {
+    weights: { skill: 40, major: 20, level: 15, workMode: 10, location: 10, portfolio: 5 },
+    thresholds: { veryHigh: 85, good: 70, fair: 50 },
+  };
+
+  it('chấp nhận cấu hình hợp lệ (tổng trọng số = 100, ngưỡng giảm dần)', () => {
+    const result = validateMatchingConfigInput(VALID);
+    expect(result.errors).toEqual({});
+    expect(result.values.weights).toEqual(VALID.weights);
+    expect(result.values.thresholds).toEqual(VALID.thresholds);
+  });
+
+  it('báo lỗi khi tổng trọng số khác 100', () => {
+    const result = validateMatchingConfigInput({ ...VALID, weights: { ...VALID.weights, skill: 50 } });
+    expect(result.errors.weights).toBe('Tổng trọng số của 6 tiêu chí phải bằng 100%.');
+  });
+
+  it('báo lỗi khi ngưỡng không giảm dần', () => {
+    const result = validateMatchingConfigInput({ ...VALID, thresholds: { veryHigh: 60, good: 70, fair: 50 } });
+    expect(result.errors.thresholds).toBe(
+      'Ngưỡng phân loại phải giảm dần: Rất phù hợp > Phù hợp > Tạm được.',
+    );
+  });
+
+  it('báo lỗi khi trọng số ngoài khoảng 0–100', () => {
+    const result = validateMatchingConfigInput({ ...VALID, weights: { ...VALID.weights, skill: 200 } });
+    expect(result.errors['weights.skill']).toBe('Trọng số kỹ năng phải từ 0 đến 100.');
+  });
+});
+
+describe('T19.2 — validateAdminReportListQuery', () => {
+  it('mặc định phân trang 12 và đọc trạng thái + loại đối tượng', () => {
+    expect(validateAdminReportListQuery(new URLSearchParams())).toEqual({ page: 1, pageSize: 12 });
+    expect(validateAdminReportListQuery(new URLSearchParams('status=resolved&targetType=company'))).toEqual({
+      status: 'RESOLVED',
+      targetType: 'COMPANY',
+      page: 1,
+      pageSize: 12,
+    });
+  });
+});
+
+describe('T19.2 — validateReportHandleInput', () => {
+  it('bắt buộc ghi chú xử lý', () => {
+    expect(validateReportHandleInput({ decision: 'RESOLVED' }).errors.resolutionNote).toBe(
+      'Vui lòng nhập ghi chú xử lý báo cáo.',
+    );
+  });
+
+  it('chấp nhận ghi chú hợp lệ (đã trim)', () => {
+    const result = validateReportHandleInput({ decision: 'resolved', resolutionNote: '  Đã xử lý  ' });
+    expect(result.errors).toEqual({});
+    expect(result.values).toEqual({ decision: 'RESOLVED', resolutionNote: 'Đã xử lý' });
+  });
+
+  it('báo lỗi khi quyết định không hợp lệ', () => {
+    expect(validateReportHandleInput({ decision: 'MAYBE', resolutionNote: 'x' }).errors.decision).toBe(
+      'Quyết định xử lý báo cáo không hợp lệ.',
     );
   });
 });

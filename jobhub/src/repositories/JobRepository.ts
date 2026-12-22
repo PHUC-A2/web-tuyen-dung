@@ -12,6 +12,7 @@ import type {
   JobStatus,
   WorkMode,
 } from '@/types/enums';
+import type { AdminJobListQuery } from '@/types/adminJob';
 import type { JobListQuery } from '@/types/job';
 
 /**
@@ -85,6 +86,32 @@ const DETAIL_INCLUDE: IncludeOptions[] = [
   MAJORS_INCLUDE,
 ];
 
+/** T18.1 — doanh nghiệp kèm đầy đủ thông tin liên hệ phục vụ admin kiểm duyệt tin. */
+const ADMIN_COMPANY_INCLUDE: IncludeOptions = {
+  model: Company,
+  as: 'company',
+  attributes: [
+    'id',
+    'name',
+    'slug',
+    'logoUrl',
+    'province',
+    'verificationStatus',
+    'email',
+    'phone',
+    'address',
+    'website',
+  ],
+  include: [{ model: Industry, as: 'industry', attributes: ['id', 'name'] }],
+};
+
+const ADMIN_DETAIL_INCLUDE: IncludeOptions[] = [
+  ADMIN_COMPANY_INCLUDE,
+  INDUSTRY_INCLUDE,
+  SKILLS_INCLUDE,
+  MAJORS_INCLUDE,
+];
+
 const LIST_INCLUDE: IncludeOptions[] = [COMPANY_INCLUDE, INDUSTRY_INCLUDE, SKILLS_INCLUDE];
 
 /** Ngày hôm nay theo giờ địa phương (YYYY-MM-DD) để so hạn ứng tuyển. */
@@ -112,6 +139,11 @@ export class JobRepository {
 
   static findByIdWithRelations(id: number): Promise<Job | null> {
     return Job.findByPk(id, { include: DETAIL_INCLUDE });
+  }
+
+  /** T18.1 — chi tiết tin kèm doanh nghiệp đầy đủ thông tin liên hệ để admin kiểm duyệt. */
+  static findDetailForAdmin(id: number): Promise<Job | null> {
+    return Job.findByPk(id, { include: ADMIN_DETAIL_INCLUDE });
   }
 
   static findBySlug(slug: string): Promise<Job | null> {
@@ -234,6 +266,28 @@ export class JobRepository {
     return Job.findAndCountAll({
       where,
       include: LIST_INCLUDE,
+      order: [
+        ['updatedAt', 'DESC'],
+        ['id', 'DESC'],
+      ],
+      limit: query.pageSize,
+      offset: (query.page - 1) * query.pageSize,
+      distinct: true,
+    });
+  }
+
+  /**
+   * T18.1 — danh sách tin cho admin kiểm duyệt: lọc theo trạng thái & từ khóa, sắp xếp
+   * theo thời điểm cập nhật (tin vừa gửi duyệt lên đầu) kèm doanh nghiệp & lĩnh vực.
+   */
+  static async listForAdmin(query: AdminJobListQuery): Promise<{ rows: Job[]; count: number }> {
+    const where: WhereOptions = {};
+    if (query.status) where.status = query.status;
+    if (query.keyword) where.title = { [Op.like]: `%${query.keyword}%` };
+
+    return Job.findAndCountAll({
+      where,
+      include: [COMPANY_INCLUDE, INDUSTRY_INCLUDE],
       order: [
         ['updatedAt', 'DESC'],
         ['id', 'DESC'],

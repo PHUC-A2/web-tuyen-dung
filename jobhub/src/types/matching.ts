@@ -48,6 +48,12 @@ export interface MatchingConfigDto {
 export const MATCHING_LEVELS = ['VERY_HIGH', 'GOOD', 'FAIR', 'LOW'] as const;
 export type MatchingLevel = (typeof MATCHING_LEVELS)[number];
 
+/** T19.1 — giá trị cấu hình Matching admin gửi lên khi lưu phiên bản mới. */
+export interface MatchingConfigValues {
+  weights: MatchingWeightsDto;
+  thresholds: MatchingThresholdsDto;
+}
+
 /** Chi tiết một tiêu chí: điểm 0–100 kèm lý do; kỹ năng có thêm matched/missing (BR08). */
 export interface MatchingCriteriaDetailDto {
   score: number;

@@ -9,6 +9,9 @@ import {
   JOB_STATUSES,
   PROFILE_VISIBILITIES,
   PROFICIENCIES,
+  REPORT_STATUSES,
+  REPORT_TARGET_TYPES,
+  SKILL_CATEGORIES,
   USER_ROLES,
   USER_STATUSES,
   VERIFICATION_STATUSES,
@@ -23,6 +26,9 @@ import {
   type JobStatus,
   type Proficiency,
   type ProfileVisibility,
+  type ReportStatus,
+  type ReportTargetType,
+  type SkillCategory,
   type UserRole,
   type UserStatus,
   type VerificationStatus,
@@ -52,6 +58,10 @@ import {
   type AdminUserListQuery,
   type AdminUserUpdateValues,
 } from '@/types/admin';
+import { ADMIN_JOB_DECISIONS, type AdminJobDecision, type AdminJobListQuery } from '@/types/adminJob';
+import { CATALOG_TYPES, type AdminCatalogListQuery, type AdminCatalogValues, type CatalogType } from '@/types/catalog';
+import { ADMIN_REPORT_DECISIONS, type AdminReportDecision, type AdminReportListQuery } from '@/types/report';
+import type { MatchingConfigValues } from '@/types/matching';
 import {
   RESUME_TEMPLATES,
   type ResumeContentDto,
@@ -1723,4 +1733,301 @@ export function validateCompanyVerificationInput(
   }
 
   return { values: { decision, rejectionReason: reason.value }, errors };
+}
+
+/* -------------------------------------------------------------------------- */
+/* T18 — Kiểm duyệt tin tuyển dụng & quản lý danh mục dữ liệu (UC22/UC23)     */
+/* -------------------------------------------------------------------------- */
+
+/** T18.1 — bộ lọc danh sách tin cho admin (trạng thái, từ khóa) và phân trang. */
+export function validateAdminJobListQuery(searchParams: URLSearchParams): AdminJobListQuery {
+  const query: AdminJobListQuery = { page: 1, pageSize: 12 };
+
+  const status = asString(searchParams.get('status')).toUpperCase();
+  if (JOB_STATUSES.includes(status as JobStatus)) query.status = status as JobStatus;
+
+  const keyword = asString(searchParams.get('keyword'));
+  if (keyword) query.keyword = keyword.slice(0, 150);
+
+  const page = asOptionalNumber(searchParams.get('page'));
+  if (page !== null && Number.isInteger(page) && page > 0) query.page = page;
+
+  const pageSize = asOptionalNumber(searchParams.get('pageSize'));
+  if (pageSize !== null && Number.isInteger(pageSize) && pageSize > 0) {
+    query.pageSize = Math.min(pageSize, 50);
+  }
+
+  return query;
+}
+
+export interface JobModerationValues {
+  decision: AdminJobDecision | null;
+  rejectionReason: string | null;
+}
+
+/** T18.1 — quyết định kiểm duyệt tin: duyệt đăng (PUBLISHED) hoặc từ chối (REJECTED + lý do). */
+export function validateJobModerationInput(
+  input: Record<string, unknown>,
+): ValidationResult<JobModerationValues> {
+  const errors: FieldErrors = {};
+
+  const decisionRaw = asString(input.decision).toUpperCase();
+  const decision = ADMIN_JOB_DECISIONS.includes(decisionRaw as AdminJobDecision)
+    ? (decisionRaw as AdminJobDecision)
+    : null;
+  if (!decision) errors.decision = 'Quyết định kiểm duyệt không hợp lệ.';
+
+  const reason = asOptionalString(input.rejectionReason, 1000, 'Lý do từ chối');
+  if (reason.error) errors.rejectionReason = reason.error;
+  if (decision === 'REJECTED' && !reason.value && !errors.rejectionReason) {
+    errors.rejectionReason = 'Vui lòng nhập lý do từ chối tin tuyển dụng.';
+  }
+
+  return { values: { decision, rejectionReason: reason.value }, errors };
+}
+
+/** T18.2 — kiểm tra tham số đường dẫn `[type]` có thuộc 4 danh mục hợp lệ. */
+export function validateCatalogTypeParam(value: string): CatalogType | null {
+  return CATALOG_TYPES.includes(value as CatalogType) ? (value as CatalogType) : null;
+}
+
+/** T18.2 — bộ lọc danh sách danh mục (từ khóa, trạng thái hoạt động) và phân trang. */
+export function validateAdminCatalogListQuery(searchParams: URLSearchParams): AdminCatalogListQuery {
+  const query: AdminCatalogListQuery = { page: 1, pageSize: 12 };
+
+  const keyword = asString(searchParams.get('keyword'));
+  if (keyword) query.keyword = keyword.slice(0, 150);
+
+  const isActiveRaw = asString(searchParams.get('isActive')).toLowerCase();
+  if (isActiveRaw === 'true') query.isActive = true;
+  else if (isActiveRaw === 'false') query.isActive = false;
+
+  const page = asOptionalNumber(searchParams.get('page'));
+  if (page !== null && Number.isInteger(page) && page > 0) query.page = page;
+
+  const pageSize = asOptionalNumber(searchParams.get('pageSize'));
+  if (pageSize !== null && Number.isInteger(pageSize) && pageSize > 0) {
+    query.pageSize = Math.min(pageSize, 50);
+  }
+
+  return query;
+}
+
+/** Đọc giá trị boolean từ JSON/chuỗi form; trả về mặc định khi thiếu/không hợp lệ. */
+function toBoolean(value: unknown, fallback: boolean): boolean {
+  if (typeof value === 'boolean') return value;
+  if (typeof value === 'string') {
+    const normalized = value.trim().toLowerCase();
+    if (normalized === 'true') return true;
+    if (normalized === 'false') return false;
+  }
+  return fallback;
+}
+
+/** T18.2 — giá trị thêm/sửa một mục danh mục; áp ràng buộc riêng theo từng loại. */
+export function validateCatalogInput(
+  type: CatalogType,
+  input: Record<string, unknown>,
+): ValidationResult<AdminCatalogValues> {
+  const errors: FieldErrors = {};
+
+  const name = asString(input.name);
+  const nameMax = type === 'universities' ? 255 : 150;
+  if (!name) {
+    errors.name = 'Vui lòng nhập tên danh mục.';
+  } else if (name.length > nameMax) {
+    errors.name = `Tên danh mục không được vượt quá ${nameMax} ký tự.`;
+  }
+
+  let code: string | null = null;
+  if (type === 'universities' || type === 'majors') {
+    const parsed = asOptionalString(input.code, 50, 'Mã danh mục');
+    if (parsed.error) errors.code = parsed.error;
+    code = parsed.value;
+  }
+
+  let category: SkillCategory | null = null;
+  if (type === 'skills') {
+    const raw = asString(input.category).toUpperCase();
+    if (!raw) {
+      errors.category = 'Vui lòng chọn nhóm kỹ năng.';
+    } else if (!SKILL_CATEGORIES.includes(raw as SkillCategory)) {
+      errors.category = 'Nhóm kỹ năng không hợp lệ.';
+    } else {
+      category = raw as SkillCategory;
+    }
+  }
+
+  let description: string | null = null;
+  if (type !== 'universities') {
+    const parsed = asOptionalString(input.description, 1000, 'Mô tả');
+    if (parsed.error) errors.description = parsed.error;
+    description = parsed.value;
+  }
+
+  let address: string | null = null;
+  let province: string | null = null;
+  if (type === 'universities') {
+    const parsedAddress = asOptionalString(input.address, 500, 'Địa chỉ');
+    if (parsedAddress.error) errors.address = parsedAddress.error;
+    address = parsedAddress.value;
+
+    const parsedProvince = asOptionalString(input.province, 100, 'Tỉnh/Thành phố');
+    if (parsedProvince.error) errors.province = parsedProvince.error;
+    province = parsedProvince.value;
+  }
+
+  const isActive = toBoolean(input.isActive, true);
+
+  return {
+    values: { name, code, category, description, address, province, isActive },
+    errors,
+  };
+}
+
+/* -------------------------------------------------------------------------- */
+/* T19 — Cấu hình Matching & quản lý báo cáo vi phạm (UC24/UC25)              */
+/* -------------------------------------------------------------------------- */
+
+const MATCHING_WEIGHT_FIELDS = [
+  { key: 'skill', label: 'kỹ năng' },
+  { key: 'major', label: 'ngành học' },
+  { key: 'level', label: 'cấp bậc' },
+  { key: 'workMode', label: 'hình thức làm việc' },
+  { key: 'location', label: 'địa điểm' },
+  { key: 'portfolio', label: 'dự án cá nhân' },
+] as const;
+
+const MATCHING_THRESHOLD_FIELDS = [
+  { key: 'veryHigh', label: 'Rất phù hợp' },
+  { key: 'good', label: 'Phù hợp' },
+  { key: 'fair', label: 'Tạm được' },
+] as const;
+
+/** Đọc một giá trị điểm 0–100; trả về lỗi khi thiếu hoặc ngoài khoảng. */
+function readScoreField(
+  value: unknown,
+  missingMessage: string,
+  rangeMessage: string,
+): { value: number | null; error?: string } {
+  const parsed = asOptionalNumber(value);
+  if (parsed === null) return { value: null, error: missingMessage };
+  if (!Number.isFinite(parsed) || parsed < 0 || parsed > 100) {
+    return { value: null, error: rangeMessage };
+  }
+  return { value: parsed };
+}
+
+/** T19.1 — cấu hình Matching: 6 trọng số (tổng = 100) + 3 ngưỡng phân loại giảm dần. */
+export function validateMatchingConfigInput(
+  input: Record<string, unknown>,
+): ValidationResult<MatchingConfigValues> {
+  const errors: FieldErrors = {};
+  const weightsInput = (
+    typeof input.weights === 'object' && input.weights !== null ? input.weights : {}
+  ) as Record<string, unknown>;
+  const thresholdsInput = (
+    typeof input.thresholds === 'object' && input.thresholds !== null ? input.thresholds : {}
+  ) as Record<string, unknown>;
+
+  const weights: MatchingConfigValues['weights'] = {
+    skill: 0,
+    major: 0,
+    level: 0,
+    workMode: 0,
+    location: 0,
+    portfolio: 0,
+  };
+
+  let weightErrorCount = 0;
+  let weightTotal = 0;
+  for (const { key, label } of MATCHING_WEIGHT_FIELDS) {
+    const field = readScoreField(
+      weightsInput[key],
+      `Vui lòng nhập trọng số ${label}.`,
+      `Trọng số ${label} phải từ 0 đến 100.`,
+    );
+    if (field.error) {
+      errors[`weights.${key}`] = field.error;
+      weightErrorCount += 1;
+      continue;
+    }
+    weights[key] = field.value as number;
+    weightTotal += field.value as number;
+  }
+
+  if (weightErrorCount === 0 && Math.abs(weightTotal - 100) > 0.001) {
+    errors.weights = 'Tổng trọng số của 6 tiêu chí phải bằng 100%.';
+  }
+
+  const thresholds: MatchingConfigValues['thresholds'] = { veryHigh: 0, good: 0, fair: 0 };
+  let thresholdErrorCount = 0;
+  for (const { key, label } of MATCHING_THRESHOLD_FIELDS) {
+    const field = readScoreField(
+      thresholdsInput[key],
+      `Vui lòng nhập ngưỡng “${label}”.`,
+      `Ngưỡng “${label}” phải từ 0 đến 100.`,
+    );
+    if (field.error) {
+      errors[`thresholds.${key}`] = field.error;
+      thresholdErrorCount += 1;
+      continue;
+    }
+    thresholds[key] = field.value as number;
+  }
+
+  if (thresholdErrorCount === 0 && !(thresholds.veryHigh > thresholds.good && thresholds.good > thresholds.fair)) {
+    errors.thresholds = 'Ngưỡng phân loại phải giảm dần: Rất phù hợp > Phù hợp > Tạm được.';
+  }
+
+  return { values: { weights, thresholds }, errors };
+}
+
+/** T19.2 — bộ lọc danh sách báo cáo (trạng thái, loại đối tượng) và phân trang. */
+export function validateAdminReportListQuery(searchParams: URLSearchParams): AdminReportListQuery {
+  const query: AdminReportListQuery = { page: 1, pageSize: 12 };
+
+  const status = asString(searchParams.get('status')).toUpperCase();
+  if (REPORT_STATUSES.includes(status as ReportStatus)) query.status = status as ReportStatus;
+
+  const targetType = asString(searchParams.get('targetType')).toUpperCase();
+  if (REPORT_TARGET_TYPES.includes(targetType as ReportTargetType)) {
+    query.targetType = targetType as ReportTargetType;
+  }
+
+  const page = asOptionalNumber(searchParams.get('page'));
+  if (page !== null && Number.isInteger(page) && page > 0) query.page = page;
+
+  const pageSize = asOptionalNumber(searchParams.get('pageSize'));
+  if (pageSize !== null && Number.isInteger(pageSize) && pageSize > 0) {
+    query.pageSize = Math.min(pageSize, 50);
+  }
+
+  return query;
+}
+
+export interface ReportHandleValues {
+  decision: AdminReportDecision | null;
+  resolutionNote: string | null;
+}
+
+/** T19.2 — quyết định xử lý báo cáo (RESOLVED/REJECTED) với ghi chú bắt buộc. */
+export function validateReportHandleInput(
+  input: Record<string, unknown>,
+): ValidationResult<ReportHandleValues> {
+  const errors: FieldErrors = {};
+
+  const decisionRaw = asString(input.decision).toUpperCase();
+  const decision = ADMIN_REPORT_DECISIONS.includes(decisionRaw as AdminReportDecision)
+    ? (decisionRaw as AdminReportDecision)
+    : null;
+  if (!decision) errors.decision = 'Quyết định xử lý báo cáo không hợp lệ.';
+
+  const note = asOptionalString(input.resolutionNote, 1000, 'Ghi chú xử lý');
+  if (note.error) errors.resolutionNote = note.error;
+  if (!note.value && !errors.resolutionNote) {
+    errors.resolutionNote = 'Vui lòng nhập ghi chú xử lý báo cáo.';
+  }
+
+  return { values: { decision, resolutionNote: note.value }, errors };
 }

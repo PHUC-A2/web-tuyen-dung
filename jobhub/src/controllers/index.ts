@@ -21,3 +21,7 @@ export { InvitationController } from './InvitationController';
 export { NotificationController } from './NotificationController';
 export { AdminUserController } from './AdminUserController';
 export { AdminCompanyController } from './AdminCompanyController';
+export { AdminJobController } from './AdminJobController';
+export { AdminCategoryController } from './AdminCategoryController';
+export { AdminMatchingController } from './AdminMatchingController';
+export { AdminReportController } from './AdminReportController';

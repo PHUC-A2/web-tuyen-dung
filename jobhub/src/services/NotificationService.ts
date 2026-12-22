@@ -25,6 +25,8 @@ export const NOTIFICATION_TYPES = {
   INVITATION_CANCELLED: 'INVITATION_CANCELLED',
   COMPANY_VERIFICATION_APPROVED: 'COMPANY_VERIFICATION_APPROVED',
   COMPANY_VERIFICATION_REJECTED: 'COMPANY_VERIFICATION_REJECTED',
+  JOB_APPROVED: 'JOB_APPROVED',
+  JOB_REJECTED: 'JOB_REJECTED',
 } as const;
 
 export type NotificationType = (typeof NOTIFICATION_TYPES)[keyof typeof NOTIFICATION_TYPES];
@@ -242,6 +244,35 @@ export class NotificationService {
               rejectionReason?.trim() || 'Thông tin chưa đầy đủ.'
             }`,
         linkUrl: '/company/verification',
+      },
+      transaction,
+    );
+  }
+
+  /* ---------------------------------------------------------------------- */
+  /* Sự kiện kiểm duyệt tin tuyển dụng (T18.1)                               */
+  /* ---------------------------------------------------------------------- */
+
+  /** Thông báo cho nhà tuyển dụng khi tin tuyển dụng được duyệt đăng hoặc bị từ chối. */
+  static async jobModerationResultToEmployer(
+    employerUserId: number,
+    jobTitle: string,
+    jobId: number,
+    approved: boolean,
+    rejectionReason?: string | null,
+    transaction?: Transaction,
+  ): Promise<void> {
+    await NotificationService.notify(
+      {
+        userId: employerUserId,
+        type: approved ? NOTIFICATION_TYPES.JOB_APPROVED : NOTIFICATION_TYPES.JOB_REJECTED,
+        title: approved ? 'Tin tuyển dụng đã được duyệt' : 'Tin tuyển dụng bị từ chối',
+        message: approved
+          ? `Tin tuyển dụng “${jobTitle}” đã được kiểm duyệt và hiển thị công khai.`
+          : `Tin tuyển dụng “${jobTitle}” chưa được duyệt. Lý do: ${
+              rejectionReason?.trim() || 'Thông tin chưa đầy đủ.'
+            }`,
+        linkUrl: `/company/jobs/${jobId}`,
       },
       transaction,
     );
