@@ -27,3 +27,5 @@ export { AdminCompanyService } from './AdminCompanyService';
 export { AdminJobService } from './AdminJobService';
 export { AdminCategoryService } from './AdminCategoryService';
 export { AdminReportService } from './AdminReportService';
+export { AdminStatisticsService } from './AdminStatisticsService';
+export { AdminAuditLogService } from './AdminAuditLogService';

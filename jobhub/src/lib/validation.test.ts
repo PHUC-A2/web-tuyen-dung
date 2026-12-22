@@ -2,10 +2,12 @@ import { describe, expect, it } from 'vitest';
 import {
   hasErrors,
   isValidUrl,
+  validateAdminAuditLogListQuery,
   validateAdminCatalogListQuery,
   validateAdminCompanyListQuery,
   validateAdminJobListQuery,
   validateAdminReportListQuery,
+  validateAdminStatisticsQuery,
   validateAdminUserListQuery,
   validateAdminUserUpdateInput,
   validateApplicationInput,
@@ -674,5 +676,57 @@ describe('T19.2 — validateReportHandleInput', () => {
     expect(validateReportHandleInput({ decision: 'MAYBE', resolutionNote: 'x' }).errors.decision).toBe(
       'Quyết định xử lý báo cáo không hợp lệ.',
     );
+  });
+});
+
+describe('T20.1 — validateAdminStatisticsQuery', () => {
+  it('mặc định khoảng 12 tháng gần nhất khi bỏ trống', () => {
+    const result = validateAdminStatisticsQuery(new URLSearchParams());
+    expect(result.from).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+    expect(result.to).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+    expect(result.from <= result.to).toBe(true);
+  });
+
+  it('đọc khoảng thời gian hợp lệ từ query', () => {
+    expect(validateAdminStatisticsQuery(new URLSearchParams('from=2026-01-01&to=2026-06-30'))).toEqual({
+      from: '2026-01-01',
+      to: '2026-06-30',
+    });
+  });
+
+  it('bỏ qua giá trị ngày không hợp lệ và đảo ngược khoảng', () => {
+    const invalid = validateAdminStatisticsQuery(new URLSearchParams('from=01/01/2026&to=abc'));
+    expect(invalid.from).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+
+    const reversed = validateAdminStatisticsQuery(new URLSearchParams('from=2026-06-30&to=2026-01-01'));
+    expect(reversed.from <= reversed.to).toBe(true);
+  });
+});
+
+describe('T20.2 — validateAdminAuditLogListQuery', () => {
+  it('mặc định phân trang 20 khi bỏ trống', () => {
+    expect(validateAdminAuditLogListQuery(new URLSearchParams())).toEqual({ page: 1, pageSize: 20 });
+  });
+
+  it('đọc bộ lọc hành động/đối tượng/người thực hiện và khoảng thời gian', () => {
+    expect(
+      validateAdminAuditLogListQuery(
+        new URLSearchParams('userId=3&action=JOB_PUBLISHED&entityType=job&from=2026-01-01&to=2026-02-01&page=2'),
+      ),
+    ).toEqual({
+      userId: 3,
+      action: 'JOB_PUBLISHED',
+      entityType: 'job',
+      from: '2026-01-01',
+      to: '2026-02-01',
+      page: 2,
+      pageSize: 20,
+    });
+  });
+
+  it('bỏ qua userId không hợp lệ và giới hạn pageSize tối đa 50', () => {
+    expect(validateAdminAuditLogListQuery(new URLSearchParams('userId=0')).userId).toBeUndefined();
+    expect(validateAdminAuditLogListQuery(new URLSearchParams('userId=-2')).userId).toBeUndefined();
+    expect(validateAdminAuditLogListQuery(new URLSearchParams('pageSize=999')).pageSize).toBe(50);
   });
 });

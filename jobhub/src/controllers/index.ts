@@ -25,3 +25,5 @@ export { AdminJobController } from './AdminJobController';
 export { AdminCategoryController } from './AdminCategoryController';
 export { AdminMatchingController } from './AdminMatchingController';
 export { AdminReportController } from './AdminReportController';
+export { AdminStatisticsController } from './AdminStatisticsController';
+export { AdminAuditLogController } from './AdminAuditLogController';

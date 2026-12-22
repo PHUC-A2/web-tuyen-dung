@@ -61,6 +61,8 @@ import {
 import { ADMIN_JOB_DECISIONS, type AdminJobDecision, type AdminJobListQuery } from '@/types/adminJob';
 import { CATALOG_TYPES, type AdminCatalogListQuery, type AdminCatalogValues, type CatalogType } from '@/types/catalog';
 import { ADMIN_REPORT_DECISIONS, type AdminReportDecision, type AdminReportListQuery } from '@/types/report';
+import type { AdminStatisticsQuery } from '@/types/adminStatistics';
+import type { AdminAuditLogListQuery } from '@/types/adminAuditLog';
 import type { MatchingConfigValues } from '@/types/matching';
 import {
   RESUME_TEMPLATES,
@@ -2030,4 +2032,69 @@ export function validateReportHandleInput(
   }
 
   return { values: { decision, resolutionNote: note.value }, errors };
+}
+
+/* -------------------------------------------------------------------------- */
+/* T20 — Thống kê, nhật ký hệ thống & hoàn thiện tổng thể (UC26)              */
+/* -------------------------------------------------------------------------- */
+
+const ISO_DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
+
+function isIsoDate(value: string): boolean {
+  if (!ISO_DATE_PATTERN.test(value)) return false;
+  return !Number.isNaN(new Date(`${value}T00:00:00`).getTime());
+}
+
+function toIsoDate(date: Date): string {
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, '0');
+  const day = String(date.getDate()).padStart(2, '0');
+  return `${year}-${month}-${day}`;
+}
+
+/** T20.1 — bộ lọc khoảng thời gian thống kê; mặc định 12 tháng gần nhất. */
+export function validateAdminStatisticsQuery(searchParams: URLSearchParams): AdminStatisticsQuery {
+  const today = new Date();
+  const defaultFrom = toIsoDate(new Date(today.getFullYear(), today.getMonth() - 11, 1));
+  const defaultTo = toIsoDate(today);
+
+  const fromRaw = asString(searchParams.get('from'));
+  const toRaw = asString(searchParams.get('to'));
+  const from = isIsoDate(fromRaw) ? fromRaw : defaultFrom;
+  const to = isIsoDate(toRaw) ? toRaw : defaultTo;
+
+  if (from > to) {
+    return { from: defaultFrom, to: defaultTo };
+  }
+  return { from, to };
+}
+
+/** T20.2 — bộ lọc nhật ký (người thực hiện, hành động, đối tượng, khoảng thời gian) và phân trang. */
+export function validateAdminAuditLogListQuery(searchParams: URLSearchParams): AdminAuditLogListQuery {
+  const query: AdminAuditLogListQuery = { page: 1, pageSize: 20 };
+
+  const userId = asOptionalNumber(searchParams.get('userId'));
+  if (userId !== null && Number.isInteger(userId) && userId > 0) query.userId = userId;
+
+  const action = asString(searchParams.get('action'));
+  if (action) query.action = action.slice(0, 100);
+
+  const entityType = asString(searchParams.get('entityType'));
+  if (entityType) query.entityType = entityType.slice(0, 100);
+
+  const from = asString(searchParams.get('from'));
+  if (isIsoDate(from)) query.from = from;
+
+  const to = asString(searchParams.get('to'));
+  if (isIsoDate(to)) query.to = to;
+
+  const page = asOptionalNumber(searchParams.get('page'));
+  if (page !== null && Number.isInteger(page) && page > 0) query.page = page;
+
+  const pageSize = asOptionalNumber(searchParams.get('pageSize'));
+  if (pageSize !== null && Number.isInteger(pageSize) && pageSize > 0) {
+    query.pageSize = Math.min(pageSize, 50);
+  }
+
+  return query;
 }

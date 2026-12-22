@@ -74,3 +74,5 @@ export { NotificationRepository } from './NotificationRepository';
 export type { CreateNotificationInput } from './NotificationRepository';
 export { ReportRepository } from './ReportRepository';
 export type { UpdateReportStatusInput, ReportTargetRecord } from './ReportRepository';
+export { AdminStatisticsRepository } from './AdminStatisticsRepository';
+export type { StatisticsDateRange, PendingCompanyResult } from './AdminStatisticsRepository';

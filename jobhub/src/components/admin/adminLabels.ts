@@ -117,3 +117,60 @@ export const CATALOG_TYPE_META: Record<CatalogType, CatalogTypeMeta> = {
     nameMaxLength: 150,
   },
 };
+
+/** Nhãn tiếng Việt cho hành động trong nhật ký hệ thống (T20.2 / UC26, BR13). */
+export const AUDIT_ACTION_LABELS: Record<string, string> = {
+  AUTH_REGISTER: 'Đăng ký tài khoản',
+  AUTH_EMAIL_VERIFIED: 'Xác thực email',
+  AUTH_LOGIN_SUCCESS: 'Đăng nhập thành công',
+  AUTH_LOGIN_FAILED: 'Đăng nhập thất bại',
+  AUTH_LOGIN_BLOCKED: 'Đăng nhập bị chặn',
+  AUTH_LOGOUT: 'Đăng xuất',
+  AUTH_LOGOUT_ALL: 'Đăng xuất mọi thiết bị',
+  AUTH_PASSWORD_CHANGED: 'Đổi mật khẩu',
+  AUTH_PASSWORD_RESET_REQUESTED: 'Yêu cầu đặt lại mật khẩu',
+  AUTH_PASSWORD_RESET: 'Đặt lại mật khẩu',
+  COMPANY_VERIFICATION_SUBMITTED: 'Gửi hồ sơ xác minh doanh nghiệp',
+  COMPANY_VERIFIED: 'Xác minh doanh nghiệp',
+  COMPANY_REJECTED: 'Từ chối xác minh doanh nghiệp',
+  ADMIN_USER_UPDATED: 'Cập nhật thông tin tài khoản',
+  ADMIN_USER_LOCKED: 'Khóa tài khoản',
+  ADMIN_USER_UNLOCKED: 'Mở khóa tài khoản',
+  JOB_CREATED: 'Tạo tin tuyển dụng',
+  JOB_UPDATED: 'Cập nhật tin tuyển dụng',
+  JOB_SUBMITTED: 'Gửi duyệt tin tuyển dụng',
+  JOB_APPROVED: 'Duyệt tin tuyển dụng',
+  JOB_REJECTED: 'Từ chối tin tuyển dụng',
+  CATALOG_CREATED: 'Thêm danh mục',
+  CATALOG_UPDATED: 'Cập nhật danh mục',
+  CATALOG_DEACTIVATED: 'Ngừng hoạt động danh mục',
+  CATALOG_DELETED: 'Xóa danh mục',
+  MATCHING_CONFIG_UPDATED: 'Cập nhật cấu hình Matching',
+  MATCHING_RECALCULATED: 'Tính lại điểm Matching',
+  REPORT_RESOLVED: 'Xử lý báo cáo vi phạm',
+  REPORT_REJECTED: 'Bác bỏ báo cáo vi phạm',
+};
+
+/** Nhãn hiển thị của một hành động nhật ký; giữ nguyên mã nếu chưa có nhãn. */
+export function formatAuditAction(action: string): string {
+  return AUDIT_ACTION_LABELS[action] ?? action;
+}
+
+/** Nhãn tiếng Việt cho loại đối tượng trong nhật ký (`audit_logs.entity_type`). */
+export const AUDIT_ENTITY_TYPE_LABELS: Record<string, string> = {
+  user: 'Tài khoản',
+  company: 'Doanh nghiệp',
+  job: 'Tin tuyển dụng',
+  report: 'Báo cáo vi phạm',
+  university: 'Trường học',
+  major: 'Ngành học',
+  skill: 'Kỹ năng',
+  industry: 'Lĩnh vực',
+  matching_configuration: 'Cấu hình Matching',
+};
+
+/** Nhãn hiển thị của loại đối tượng nhật ký; trả về `—` khi không có. */
+export function formatAuditEntityType(entityType: string | null): string {
+  if (!entityType) return '—';
+  return AUDIT_ENTITY_TYPE_LABELS[entityType] ?? entityType;
+}
