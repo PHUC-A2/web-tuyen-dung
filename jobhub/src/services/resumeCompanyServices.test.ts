@@ -454,6 +454,15 @@ describe('T07.1 — CompanyService', () => {
     expect(CompanyRepository.update).toHaveBeenCalledWith(3, expect.objectContaining({ name: 'Công ty ABC' }));
     expect(CompanyRepository.create).not.toHaveBeenCalled();
   });
+
+  it('save ném 403 khi hồ sơ doanh nghiệp đang bị khóa', async () => {
+    vi.mocked(CatalogRepository.findActiveIndustryById).mockResolvedValue({ id: 1 } as never);
+    vi.mocked(CompanyRepository.findByOwnerUserId).mockResolvedValue(makeCompany({ status: 'LOCKED' }));
+
+    await expectApiError(CompanyService.save(1, { name: 'Công ty ABC', industryId: 1 }), 403);
+    expect(CompanyRepository.update).not.toHaveBeenCalled();
+    expect(CompanyRepository.create).not.toHaveBeenCalled();
+  });
 });
 
 describe('T07.2 — CompanyService.submitVerification', () => {
@@ -467,6 +476,12 @@ describe('T07.2 — CompanyService.submitVerification', () => {
       makeCompany({ verificationStatus: 'VERIFIED' }),
     );
     await expectApiError(CompanyService.submitVerification(1, CONTEXT), 409);
+    expect(CompanyRepository.updateVerification).not.toHaveBeenCalled();
+  });
+
+  it('ném 403 khi hồ sơ doanh nghiệp đang bị khóa', async () => {
+    vi.mocked(CompanyRepository.findByOwnerUserId).mockResolvedValue(makeCompany({ status: 'LOCKED' }));
+    await expectApiError(CompanyService.submitVerification(1, CONTEXT), 403);
     expect(CompanyRepository.updateVerification).not.toHaveBeenCalled();
   });
 

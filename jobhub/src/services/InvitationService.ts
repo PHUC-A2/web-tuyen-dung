@@ -57,6 +57,12 @@ export class InvitationService {
     if (!company) {
       throw new ApiError(404, 'Bạn cần tạo hồ sơ doanh nghiệp trước khi gửi lời mời ứng tuyển.');
     }
+    if (company.status === 'LOCKED') {
+      throw new ApiError(
+        403,
+        'Doanh nghiệp của bạn đang bị khóa. Mọi thao tác gửi lời mời ứng tuyển tạm thời dừng.',
+      );
+    }
     return company;
   }
 

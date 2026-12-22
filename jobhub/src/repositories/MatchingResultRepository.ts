@@ -112,9 +112,10 @@ export class MatchingResultRepository {
     const conditions = toScoreConditions(query);
     conditions.push({ studentId });
     // BR04 — chỉ giữ kết quả gắn với tin đang hiển thị và còn hạn ứng tuyển.
+    // Doanh nghiệp bị khóa: loại khỏi gợi ý việc làm công khai cho sinh viên.
     conditions.push(
       literal(
-        `EXISTS (SELECT 1 FROM jobs j WHERE j.id = \`MatchingResult\`.\`job_id\` AND j.status = 'PUBLISHED' AND j.deadline >= ${sqlEscape(todayIsoDate())})`,
+        `EXISTS (SELECT 1 FROM jobs j JOIN companies c ON c.id = j.company_id WHERE j.id = \`MatchingResult\`.\`job_id\` AND j.status = 'PUBLISHED' AND j.deadline >= ${sqlEscape(todayIsoDate())} AND c.status = 'ACTIVE')`,
       ),
     );
 

@@ -6,7 +6,12 @@ import {
   Model,
 } from 'sequelize';
 import { sequelize } from '@/lib/database';
-import { VERIFICATION_STATUSES, type VerificationStatus } from '@/types/enums';
+import {
+  COMPANY_STATUSES,
+  VERIFICATION_STATUSES,
+  type CompanyStatus,
+  type VerificationStatus,
+} from '@/types/enums';
 
 /** Bảng 15: `companies` — Hồ sơ doanh nghiệp & trạng thái xác minh. */
 export class Company extends Model<
@@ -27,6 +32,7 @@ export class Company extends Model<
   declare address: string | null;
   declare province: string | null;
   declare verificationStatus: CreationOptional<VerificationStatus>;
+  declare status: CreationOptional<CompanyStatus>;
   declare verifiedBy: number | null;
   declare verifiedAt: Date | null;
   declare rejectionReason: string | null;
@@ -58,6 +64,11 @@ Company.init(
       allowNull: false,
       defaultValue: 'PENDING',
     },
+    status: {
+      type: DataTypes.ENUM(...COMPANY_STATUSES),
+      allowNull: false,
+      defaultValue: 'ACTIVE',
+    },
     verifiedBy: { type: DataTypes.BIGINT.UNSIGNED, allowNull: true },
     verifiedAt: { type: DataTypes.DATE(3), allowNull: true },
     rejectionReason: { type: DataTypes.TEXT, allowNull: true },
@@ -72,6 +83,7 @@ Company.init(
     timestamps: true,
     indexes: [
       { fields: ['verification_status'], name: 'idx_companies_verification_status' },
+      { fields: ['status'], name: 'idx_companies_status' },
       { fields: ['industry_id'], name: 'idx_companies_industry' },
     ],
   },

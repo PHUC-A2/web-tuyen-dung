@@ -10,10 +10,12 @@ import {
   CheckCircle2,
   FileText,
   Globe,
+  Lock,
   Mail,
   MapPin,
   Phone,
   ShieldCheck,
+  Unlock,
   XCircle,
 } from 'lucide-react';
 import {
@@ -31,8 +33,14 @@ import {
 } from '@/components/ui';
 import { ApiRequestError, apiRequest } from '@/lib/api-client';
 import { DURATION, EASE_OUT } from '@/lib/motion';
-import type { AdminCompanyDecision, AdminCompanyDetailDto } from '@/types/admin';
+import {
+  ADMIN_COMPANY_STATUS_LABELS,
+  type AdminCompanyDecision,
+  type AdminCompanyDetailDto,
+} from '@/types/admin';
 import { formatAdminDateTime, VERIFICATION_STATUS_LABELS } from './adminLabels';
+
+type LockAction = 'lock' | 'unlock';
 
 /** Một dòng thông tin nhãn – giá trị trong hồ sơ doanh nghiệp. */
 function InfoRow({ icon, label, value }: { icon: React.ReactNode; label: string; value: string | null }) {
@@ -55,10 +63,13 @@ export function AdminCompanyDetailSection({ company }: { company: AdminCompanyDe
   const [reason, setReason] = useState('');
   const [reasonError, setReasonError] = useState<string | undefined>(undefined);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [pendingLockAction, setPendingLockAction] = useState<LockAction | null>(null);
+  const [isLocking, setIsLocking] = useState(false);
 
   const isPending = company.verificationStatus === 'PENDING';
   const isRejected = company.verificationStatus === 'REJECTED';
   const isVerified = company.verificationStatus === 'VERIFIED';
+  const isLocked = company.status === 'LOCKED';
 
   function closeModal() {
     setDecision(null);
@@ -96,6 +107,29 @@ export function AdminCompanyDetailSection({ company }: { company: AdminCompanyDe
     }
   }
 
+  async function handleLockConfirm() {
+    if (!pendingLockAction) return;
+    setIsLocking(true);
+    try {
+      await apiRequest(`/api/admin/companies/${company.id}/${pendingLockAction}`, { method: 'POST' });
+      toast.success(
+        pendingLockAction === 'lock' ? 'Đã khóa doanh nghiệp' : 'Đã mở khóa doanh nghiệp',
+        pendingLockAction === 'lock'
+          ? 'Mọi hoạt động liên quan đến doanh nghiệp đã tạm dừng và tin tuyển dụng bị ẩn khỏi trang công khai.'
+          : 'Doanh nghiệp có thể tiếp tục hoạt động bình thường.',
+      );
+      setPendingLockAction(null);
+      router.refresh();
+    } catch (error) {
+      toast.error(
+        'Thao tác thất bại',
+        error instanceof ApiRequestError ? error.message : 'Đã xảy ra lỗi. Vui lòng thử lại.',
+      );
+    } finally {
+      setIsLocking(false);
+    }
+  }
+
   return (
     <motion.div
       initial={{ opacity: 0, y: 8 }}
@@ -117,6 +151,9 @@ export function AdminCompanyDetailSection({ company }: { company: AdminCompanyDe
                 status={company.verificationStatus}
                 label={VERIFICATION_STATUS_LABELS[company.verificationStatus]}
               />
+              {isLocked ? (
+                <StatusBadge status={company.status} label={ADMIN_COMPANY_STATUS_LABELS[company.status]} />
+              ) : null}
               <span className="text-body-sm text-text-tertiary">
                 Chủ sở hữu: {company.ownerName ?? '—'}
               </span>
@@ -150,6 +187,19 @@ export function AdminCompanyDetailSection({ company }: { company: AdminCompanyDe
               </Button>
             </>
           ) : null}
+          <Button
+            variant={isLocked ? 'primary' : 'danger'}
+            leftIcon={
+              isLocked ? (
+                <Unlock className="h-4 w-4" aria-hidden="true" />
+              ) : (
+                <Lock className="h-4 w-4" aria-hidden="true" />
+              )
+            }
+            onClick={() => setPendingLockAction(isLocked ? 'unlock' : 'lock')}
+          >
+            {isLocked ? 'Mở khóa doanh nghiệp' : 'Khóa doanh nghiệp'}
+          </Button>
         </div>
       </div>
 
@@ -287,6 +337,46 @@ export function AdminCompanyDetailSection({ company }: { company: AdminCompanyDe
             }}
           />
         ) : null}
+      </Modal>
+
+      <Modal
+        open={pendingLockAction !== null}
+        onClose={() => setPendingLockAction(null)}
+        title={pendingLockAction === 'lock' ? 'Khóa doanh nghiệp' : 'Mở khóa doanh nghiệp'}
+        description={
+          pendingLockAction === 'lock'
+            ? 'Doanh nghiệp sẽ bị chuyển sang trạng thái LOCKED và mọi hoạt động liên quan tạm dừng.'
+            : 'Doanh nghiệp sẽ được chuyển về trạng thái ACTIVE và hoạt động trở lại bình thường.'
+        }
+        footer={
+          <>
+            <Button variant="outline" onClick={() => setPendingLockAction(null)} disabled={isLocking}>
+              Hủy
+            </Button>
+            <Button
+              variant={pendingLockAction === 'lock' ? 'danger' : 'primary'}
+              isLoading={isLocking}
+              onClick={handleLockConfirm}
+            >
+              {pendingLockAction === 'lock' ? 'Xác nhận khóa' : 'Xác nhận mở khóa'}
+            </Button>
+          </>
+        }
+      >
+        <p className="text-body text-text-secondary">
+          {pendingLockAction === 'lock' ? 'Bạn chắc chắn muốn khóa doanh nghiệp ' : 'Bạn muốn mở khóa doanh nghiệp '}
+          <span className="font-semibold text-text-primary">{company.name}</span>?
+        </p>
+        {pendingLockAction === 'lock' ? (
+          <p className="mt-2 rounded-md border border-border-light bg-surface-secondary p-3 text-body-sm text-text-secondary">
+            Khi bị khóa, các tin tuyển dụng của doanh nghiệp sẽ bị ẩn khỏi trang công khai và nhà tuyển dụng
+            không thể quản lý tin, ứng tuyển, lời mời hay hồ sơ đã lưu.
+          </p>
+        ) : null}
+        <p className="mt-2 inline-flex items-center gap-1.5 text-body-sm text-text-tertiary">
+          <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />
+          Thao tác này được ghi vào nhật ký quản trị.
+        </p>
       </Modal>
     </motion.div>
   );

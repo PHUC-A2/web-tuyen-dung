@@ -7,6 +7,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
  */
 vi.mock('@/repositories', () => ({
   CandidateRepository: { listWithRelationsByIds: vi.fn(), findVisibleById: vi.fn() },
+  CompanyRepository: { findByOwnerUserId: vi.fn() },
   SavedCandidateRepository: {
     findByEmployerAndStudent: vi.fn(),
     create: vi.fn(),
@@ -17,7 +18,7 @@ vi.mock('@/repositories', () => ({
 }));
 
 import { ApiError } from '@/lib/http';
-import { CandidateRepository, SavedCandidateRepository } from '@/repositories';
+import { CandidateRepository, CompanyRepository, SavedCandidateRepository } from '@/repositories';
 import { SavedCandidateService } from './SavedCandidateService';
 
 async function expectApiError(promise: Promise<unknown>, status: number): Promise<void> {
@@ -31,6 +32,8 @@ const candidateUser = { id: 7, fullName: 'Nguyễn Văn A', avatarUrl: null } as
 
 beforeEach(() => {
   vi.clearAllMocks();
+  // Mặc định không có doanh nghiệp bị khóa cho hầu hết các ca kiểm thử.
+  vi.mocked(CompanyRepository.findByOwnerUserId).mockResolvedValue(null as never);
 });
 
 describe('T15.1 — SavedCandidateService.save', () => {
@@ -67,6 +70,13 @@ describe('T15.1 — SavedCandidateService.save', () => {
 
     await expectApiError(SavedCandidateService.save(9, { studentId: 7 }), 409);
   });
+
+  it('ném 403 khi doanh nghiệp của nhà tuyển dụng đang bị khóa', async () => {
+    vi.mocked(CompanyRepository.findByOwnerUserId).mockResolvedValue({ id: 5, status: 'LOCKED' } as never);
+
+    await expectApiError(SavedCandidateService.save(9, { studentId: 7 }), 403);
+    expect(CandidateRepository.findVisibleById).not.toHaveBeenCalled();
+  });
 });
 
 describe('T15.1 — SavedCandidateService.list', () => {
@@ -98,5 +108,12 @@ describe('T15.1 — SavedCandidateService.unsave', () => {
   it('ném 404 khi hồ sơ chưa từng được lưu', async () => {
     vi.mocked(SavedCandidateRepository.remove).mockResolvedValue(0 as never);
     await expectApiError(SavedCandidateService.unsave(9, 7), 404);
+  });
+
+  it('ném 403 khi doanh nghiệp của nhà tuyển dụng đang bị khóa', async () => {
+    vi.mocked(CompanyRepository.findByOwnerUserId).mockResolvedValue({ id: 5, status: 'LOCKED' } as never);
+
+    await expectApiError(SavedCandidateService.unsave(9, 7), 403);
+    expect(SavedCandidateRepository.remove).not.toHaveBeenCalled();
   });
 });

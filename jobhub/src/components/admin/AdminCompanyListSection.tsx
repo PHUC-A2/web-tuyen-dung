@@ -22,7 +22,11 @@ import {
 import { DURATION, EASE_OUT } from '@/lib/motion';
 import { cn } from '@/lib/utils';
 import { VERIFICATION_STATUSES, type VerificationStatus } from '@/types/enums';
-import type { AdminCompanyListDto, AdminCompanyListQuery } from '@/types/admin';
+import {
+  ADMIN_COMPANY_STATUS_LABELS,
+  type AdminCompanyListDto,
+  type AdminCompanyListQuery,
+} from '@/types/admin';
 import { formatAdminDate, VERIFICATION_STATUS_LABELS } from './adminLabels';
 
 type CompanyFilter = VerificationStatus | 'ALL';
@@ -152,10 +156,18 @@ export function AdminCompanyListSection({
                     <TableCell className="text-text-secondary">{company.industryName ?? '—'}</TableCell>
                     <TableCell className="text-text-secondary">{company.taxCode ?? '—'}</TableCell>
                     <TableCell>
-                      <StatusBadge
-                        status={company.verificationStatus}
-                        label={VERIFICATION_STATUS_LABELS[company.verificationStatus]}
-                      />
+                      <div className="flex flex-wrap items-center gap-2">
+                        <StatusBadge
+                          status={company.verificationStatus}
+                          label={VERIFICATION_STATUS_LABELS[company.verificationStatus]}
+                        />
+                        {company.status === 'LOCKED' ? (
+                          <StatusBadge
+                            status={company.status}
+                            label={ADMIN_COMPANY_STATUS_LABELS[company.status]}
+                          />
+                        ) : null}
+                      </div>
                     </TableCell>
                     <TableCell className="text-text-secondary">{formatAdminDate(company.createdAt)}</TableCell>
                     <TableCell className="text-right">

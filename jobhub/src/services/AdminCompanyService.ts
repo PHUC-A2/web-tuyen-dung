@@ -55,6 +55,7 @@ function toAdminCompanyListItemDto(company: Company): AdminCompanyListItemDto {
     phone: company.phone,
     province: company.province,
     verificationStatus: company.verificationStatus,
+    status: company.status,
     verifiedAt: toIso(company.verifiedAt),
     rejectionReason: company.rejectionReason,
     createdAt: company.createdAt.toISOString(),
@@ -158,6 +159,66 @@ export class AdminCompanyService {
       entityId: companyId,
       oldValues: { verificationStatus: company.verificationStatus },
       newValues: { verificationStatus: decision, rejectionReason: approved ? null : values.rejectionReason },
+      ipAddress: context.ipAddress ?? null,
+      userAgent: context.userAgent ?? null,
+    });
+
+    return AdminCompanyService.getDetail(companyId);
+  }
+
+  /** T17.2 — khóa doanh nghiệp: mọi hoạt động liên quan công ty tạm thời dừng. */
+  static async lock(
+    adminId: number,
+    companyId: number,
+    context: RequestContext,
+  ): Promise<AdminCompanyDetailDto> {
+    const company = await CompanyRepository.findById(companyId);
+    if (!company) {
+      throw new ApiError(404, 'Không tìm thấy hồ sơ doanh nghiệp.');
+    }
+    if (company.status === 'LOCKED') {
+      throw new ApiError(409, 'Doanh nghiệp đã ở trạng thái khóa.');
+    }
+
+    await CompanyRepository.updateStatus(companyId, 'LOCKED');
+
+    await safeAudit({
+      userId: adminId,
+      action: 'COMPANY_LOCKED',
+      entityType: 'company',
+      entityId: companyId,
+      oldValues: { status: company.status },
+      newValues: { status: 'LOCKED' },
+      ipAddress: context.ipAddress ?? null,
+      userAgent: context.userAgent ?? null,
+    });
+
+    return AdminCompanyService.getDetail(companyId);
+  }
+
+  /** T17.2 — mở khóa doanh nghiệp: khôi phục hoạt động bình thường. */
+  static async unlock(
+    adminId: number,
+    companyId: number,
+    context: RequestContext,
+  ): Promise<AdminCompanyDetailDto> {
+    const company = await CompanyRepository.findById(companyId);
+    if (!company) {
+      throw new ApiError(404, 'Không tìm thấy hồ sơ doanh nghiệp.');
+    }
+    if (company.status !== 'LOCKED') {
+      throw new ApiError(409, 'Doanh nghiệp không ở trạng thái khóa.');
+    }
+
+    await CompanyRepository.updateStatus(companyId, 'ACTIVE');
+
+    await safeAudit({
+      userId: adminId,
+      action: 'COMPANY_UNLOCKED',
+      entityType: 'company',
+      entityId: companyId,
+      oldValues: { status: company.status },
+      newValues: { status: 'ACTIVE' },
       ipAddress: context.ipAddress ?? null,
       userAgent: context.userAgent ?? null,
     });

@@ -308,3 +308,32 @@ describe('T14.3 — ApplicationService.updateStatus', () => {
     await expectApiError(ApplicationService.updateStatus(9, 100, { status: 'INTERVIEW' }), 409);
   });
 });
+
+describe('T17.2 — Doanh nghiệp bị khóa: dừng nghiệp vụ ứng tuyển', () => {
+  it('apply ném 409 khi doanh nghiệp của tin bị khóa', async () => {
+    vi.mocked(JobRepository.findById).mockResolvedValue(makeJob());
+    vi.mocked(CompanyRepository.findById).mockResolvedValue({ id: 5, status: 'LOCKED' } as never);
+
+    await expectApiError(ApplicationService.apply(7, { jobId: 21 }), 409);
+    expect(ApplicationRepository.create).not.toHaveBeenCalled();
+  });
+
+  it('listManaged ném 403 khi doanh nghiệp bị khóa', async () => {
+    vi.mocked(CompanyRepository.findByOwnerUserId).mockResolvedValue({ id: 5, status: 'LOCKED' } as never);
+    await expectApiError(ApplicationService.listManaged(9, { page: 1, pageSize: 10 }), 403);
+  });
+
+  it('getDetail (nhà tuyển dụng) ném 403 khi doanh nghiệp bị khóa', async () => {
+    vi.mocked(ApplicationRepository.findDetailById).mockResolvedValue(makeApplication());
+    vi.mocked(CompanyRepository.findByOwnerUserId).mockResolvedValue({ id: 5, status: 'LOCKED' } as never);
+
+    await expectApiError(ApplicationService.getDetail(9, 'EMPLOYER', 100), 403);
+  });
+
+  it('updateStatus ném 403 khi doanh nghiệp bị khóa', async () => {
+    vi.mocked(ApplicationRepository.findDetailById).mockResolvedValue(makeApplication());
+    vi.mocked(CompanyRepository.findByOwnerUserId).mockResolvedValue({ id: 5, status: 'LOCKED' } as never);
+
+    await expectApiError(ApplicationService.updateStatus(9, 100, { status: 'INTERVIEW' }), 403);
+  });
+});

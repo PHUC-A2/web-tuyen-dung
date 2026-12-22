@@ -56,7 +56,7 @@ export interface UpdateJobStatusInput {
 const COMPANY_INCLUDE: IncludeOptions = {
   model: Company,
   as: 'company',
-  attributes: ['id', 'name', 'slug', 'logoUrl', 'province', 'verificationStatus'],
+  attributes: ['id', 'name', 'slug', 'logoUrl', 'province', 'verificationStatus', 'status'],
 };
 
 const INDUSTRY_INCLUDE: IncludeOptions = {
@@ -308,6 +308,10 @@ export class JobRepository {
     const conditions: WhereOptions[] = [
       { status: 'PUBLISHED' },
       { deadline: { [Op.gte]: todayIsoDate() } },
+      // Doanh nghiệp bị khóa: ẩn toàn bộ tin khỏi trang công khai.
+      literal(
+        `EXISTS (SELECT 1 FROM companies c WHERE c.id = \`Job\`.\`company_id\` AND c.status = 'ACTIVE')`,
+      ),
     ];
 
     if (query.industryId) conditions.push({ industryId: query.industryId });

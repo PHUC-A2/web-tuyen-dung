@@ -36,6 +36,12 @@ export class CompanyService {
     }
 
     const existing = await CompanyRepository.findByOwnerUserId(userId);
+    if (existing?.status === 'LOCKED') {
+      throw new ApiError(
+        403,
+        'Doanh nghiệp của bạn đang bị khóa. Mọi thao tác cập nhật hồ sơ tạm thời dừng.',
+      );
+    }
 
     // slug/tax_code là duy nhất toàn hệ thống (bỏ qua chính hồ sơ đang cập nhật).
     const slugOwner = await CompanyRepository.findBySlug(values.slug);
@@ -86,6 +92,12 @@ export class CompanyService {
     const company = await CompanyRepository.findByOwnerUserId(userId);
     if (!company) {
       throw new ApiError(404, 'Bạn chưa có hồ sơ doanh nghiệp để gửi xác minh.');
+    }
+    if (company.status === 'LOCKED') {
+      throw new ApiError(
+        403,
+        'Doanh nghiệp của bạn đang bị khóa. Mọi thao tác gửi xác minh tạm thời dừng.',
+      );
     }
     if (company.verificationStatus === 'VERIFIED') {
       throw new ApiError(409, 'Hồ sơ doanh nghiệp đã được xác minh.');

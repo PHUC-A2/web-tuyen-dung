@@ -7,7 +7,6 @@ import {
   ArrowLeft,
   BadgeCheck,
   Briefcase,
-  Building2,
   CalendarClock,
   CheckCircle2,
   Globe,
@@ -27,6 +26,7 @@ import {
   CardDescription,
   CardHeader,
   CardTitle,
+  CompanyLogo,
   Modal,
   StatusBadge,
   Textarea,
@@ -293,11 +293,15 @@ export function AdminJobDetailSection({ job }: { job: AdminJobDetailDto }) {
             <CardContent className="flex flex-col gap-4">
               {job.company ? (
                 <>
-                  <InfoRow
-                    icon={<Building2 className="h-4 w-4" aria-hidden="true" />}
-                    label="Tên doanh nghiệp"
-                    value={job.company.name}
-                  />
+                  <div className="flex items-center gap-3">
+                    <CompanyLogo src={job.company.logoUrl} name={job.company.name} size="lg" />
+                    <div className="flex min-w-0 flex-col">
+                      <span className="text-body-sm text-text-tertiary">Tên doanh nghiệp</span>
+                      <span className="break-words text-body font-medium text-text-primary">
+                        {job.company.name}
+                      </span>
+                    </div>
+                  </div>
                   {job.company.industryName ? (
                     <InfoRow
                       icon={<Briefcase className="h-4 w-4" aria-hidden="true" />}

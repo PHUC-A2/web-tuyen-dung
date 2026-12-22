@@ -177,6 +177,13 @@ describe('T15.2 — InvitationService.create', () => {
 
     await expectApiError(InvitationService.create(9, { studentId: 7, jobId: 21 }), 409);
   });
+
+  it('ném 403 khi doanh nghiệp bị khóa', async () => {
+    vi.mocked(CompanyRepository.findByOwnerUserId).mockResolvedValue({ id: 5, status: 'LOCKED' } as never);
+
+    await expectApiError(InvitationService.create(9, { studentId: 7, jobId: 21 }), 403);
+    expect(InvitationRepository.create).not.toHaveBeenCalled();
+  });
 });
 
 describe('T15.2 — InvitationService.listSent', () => {

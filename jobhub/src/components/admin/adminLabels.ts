@@ -133,6 +133,8 @@ export const AUDIT_ACTION_LABELS: Record<string, string> = {
   COMPANY_VERIFICATION_SUBMITTED: 'Gửi hồ sơ xác minh doanh nghiệp',
   COMPANY_VERIFIED: 'Xác minh doanh nghiệp',
   COMPANY_REJECTED: 'Từ chối xác minh doanh nghiệp',
+  COMPANY_LOCKED: 'Khóa doanh nghiệp',
+  COMPANY_UNLOCKED: 'Mở khóa doanh nghiệp',
   ADMIN_USER_UPDATED: 'Cập nhật thông tin tài khoản',
   ADMIN_USER_LOCKED: 'Khóa tài khoản',
   ADMIN_USER_UNLOCKED: 'Mở khóa tài khoản',

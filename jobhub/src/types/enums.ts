@@ -63,6 +63,9 @@ export type JobMajorRelevance = (typeof JOB_MAJOR_RELEVANCES)[number];
 export const VERIFICATION_STATUSES = ['PENDING', 'VERIFIED', 'REJECTED'] as const;
 export type VerificationStatus = (typeof VERIFICATION_STATUSES)[number];
 
+export const COMPANY_STATUSES = ['ACTIVE', 'LOCKED'] as const;
+export type CompanyStatus = (typeof COMPANY_STATUSES)[number];
+
 export const RESUME_SOURCE_TYPES = ['BUILT', 'UPLOADED'] as const;
 export type ResumeSourceType = (typeof RESUME_SOURCE_TYPES)[number];
 

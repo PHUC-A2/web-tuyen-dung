@@ -429,3 +429,36 @@ describe('T09.2 — JobService.getPublicBySlug', () => {
     expect(job.majors).toHaveLength(1);
   });
 });
+
+describe('T17.2 — Doanh nghiệp bị khóa: dừng thao tác quản lý tin', () => {
+  it('listManaged ném 403 khi doanh nghiệp bị khóa', async () => {
+    vi.mocked(CompanyRepository.findByOwnerUserId).mockResolvedValue(makeCompany({ status: 'LOCKED' }));
+    await expectApiError(JobService.listManaged(1, { page: 1, pageSize: 12 }), 403);
+    expect(JobRepository.listManaged).not.toHaveBeenCalled();
+  });
+
+  it('create ném 403 khi doanh nghiệp bị khóa', async () => {
+    vi.mocked(CompanyRepository.findByOwnerUserId).mockResolvedValue(makeCompany({ status: 'LOCKED' }));
+    await expectApiError(JobService.create(1, validJobInput(), CONTEXT), 403);
+    expect(JobRepository.create).not.toHaveBeenCalled();
+  });
+
+  it('getPublicBySlug ném 404 khi doanh nghiệp bị khóa (ẩn khỏi trang công khai)', async () => {
+    vi.mocked(JobRepository.findBySlugWithRelations).mockResolvedValue(
+      makeJob({
+        status: 'PUBLISHED',
+        publishedAt: new Date('2026-01-05T00:00:00Z'),
+        company: {
+          id: 3,
+          name: 'Công ty ABC',
+          slug: 'cong-ty-abc',
+          logoUrl: null,
+          province: 'Hà Nội',
+          verificationStatus: 'VERIFIED',
+          status: 'LOCKED',
+        },
+      }),
+    );
+    await expectApiError(JobService.getPublicBySlug('thuc-tap-sinh-frontend'), 404);
+  });
+});

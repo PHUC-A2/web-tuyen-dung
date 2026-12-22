@@ -61,6 +61,12 @@ export class JobService {
     if (!company) {
       throw new ApiError(404, 'Bạn cần tạo hồ sơ doanh nghiệp trước khi quản lý tin tuyển dụng.');
     }
+    if (company.status === 'LOCKED') {
+      throw new ApiError(
+        403,
+        'Doanh nghiệp của bạn đang bị khóa. Mọi thao tác quản lý tin tuyển dụng tạm thời dừng.',
+      );
+    }
     return company;
   }
 
@@ -308,6 +314,11 @@ export class JobService {
     if (!job || job.status !== 'PUBLISHED') {
       throw new ApiError(404, 'Không tìm thấy tin tuyển dụng.');
     }
-    return toJobDto(job as JobWithRelations);
+    const related = job as JobWithRelations;
+    // Doanh nghiệp bị khóa: ẩn cả trang chi tiết tin khỏi người xem công khai.
+    if (related.company?.status === 'LOCKED') {
+      throw new ApiError(404, 'Không tìm thấy tin tuyển dụng.');
+    }
+    return toJobDto(related);
   }
 }

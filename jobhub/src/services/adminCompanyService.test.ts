@@ -16,6 +16,7 @@ vi.mock('@/repositories', () => ({
     findById: vi.fn(),
     findDetailById: vi.fn(),
     updateVerification: vi.fn(),
+    updateStatus: vi.fn(),
   },
 }));
 
@@ -45,6 +46,7 @@ function makeCompany(overrides: Record<string, unknown> = {}) {
     description: 'Công ty công nghệ',
     logoUrl: null,
     verificationStatus: 'PENDING',
+    status: 'ACTIVE',
     verifiedBy: null,
     verifiedAt: null,
     rejectionReason: null,
@@ -183,5 +185,63 @@ describe('T17.2 — AdminCompanyService.verify', () => {
       expect.anything(),
     );
     expect(result.verificationStatus).toBe('VERIFIED');
+  });
+});
+
+describe('T17.2 — AdminCompanyService.lock', () => {
+  it('ném 404 khi hồ sơ doanh nghiệp không tồn tại', async () => {
+    vi.mocked(CompanyRepository.findById).mockResolvedValue(null as never);
+    await expectApiError(AdminCompanyService.lock(1, 5, CONTEXT), 404);
+  });
+
+  it('ném 409 khi doanh nghiệp đã bị khóa', async () => {
+    vi.mocked(CompanyRepository.findById).mockResolvedValue(makeCompany({ status: 'LOCKED' }));
+    await expectApiError(AdminCompanyService.lock(1, 5, CONTEXT), 409);
+  });
+
+  it('khóa thành công: cập nhật LOCKED và ghi audit_logs', async () => {
+    vi.mocked(CompanyRepository.findById).mockResolvedValue(makeCompany({ status: 'ACTIVE' }));
+    vi.mocked(CompanyRepository.findDetailById).mockResolvedValue(makeCompany({ status: 'LOCKED' }));
+
+    const result = await AdminCompanyService.lock(1, 5, CONTEXT);
+
+    expect(CompanyRepository.updateStatus).toHaveBeenCalledWith(5, 'LOCKED');
+    expect(AuditLogRepository.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        action: 'COMPANY_LOCKED',
+        entityId: 5,
+        newValues: { status: 'LOCKED' },
+      }),
+    );
+    expect(result.status).toBe('LOCKED');
+  });
+});
+
+describe('T17.2 — AdminCompanyService.unlock', () => {
+  it('ném 404 khi hồ sơ doanh nghiệp không tồn tại', async () => {
+    vi.mocked(CompanyRepository.findById).mockResolvedValue(null as never);
+    await expectApiError(AdminCompanyService.unlock(1, 5, CONTEXT), 404);
+  });
+
+  it('ném 409 khi doanh nghiệp không ở trạng thái khóa', async () => {
+    vi.mocked(CompanyRepository.findById).mockResolvedValue(makeCompany({ status: 'ACTIVE' }));
+    await expectApiError(AdminCompanyService.unlock(1, 5, CONTEXT), 409);
+  });
+
+  it('mở khóa thành công: cập nhật ACTIVE và ghi audit_logs', async () => {
+    vi.mocked(CompanyRepository.findById).mockResolvedValue(makeCompany({ status: 'LOCKED' }));
+    vi.mocked(CompanyRepository.findDetailById).mockResolvedValue(makeCompany({ status: 'ACTIVE' }));
+
+    const result = await AdminCompanyService.unlock(1, 5, CONTEXT);
+
+    expect(CompanyRepository.updateStatus).toHaveBeenCalledWith(5, 'ACTIVE');
+    expect(AuditLogRepository.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        action: 'COMPANY_UNLOCKED',
+        entityId: 5,
+        newValues: { status: 'ACTIVE' },
+      }),
+    );
+    expect(result.status).toBe('ACTIVE');
   });
 });

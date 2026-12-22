@@ -1,4 +1,4 @@
-import type { UserRole, UserStatus, VerificationStatus } from './enums';
+import type { CompanyStatus, UserRole, UserStatus, VerificationStatus } from './enums';
 
 /**
  * DTO cho khu vực quản trị (T17 — UC20/UC21): quản lý tài khoản người dùng và
@@ -74,6 +74,7 @@ export interface AdminCompanyListItemDto {
   phone: string | null;
   province: string | null;
   verificationStatus: VerificationStatus;
+  status: CompanyStatus;
   verifiedAt: string | null;
   rejectionReason: string | null;
   createdAt: string;
@@ -119,4 +120,9 @@ export const ADMIN_USER_STATUS_LABELS: Record<UserStatus, string> = {
   ACTIVE: 'Đang hoạt động',
   LOCKED: 'Đã khóa',
   DISABLED: 'Vô hiệu hóa',
+};
+
+export const ADMIN_COMPANY_STATUS_LABELS: Record<CompanyStatus, string> = {
+  ACTIVE: 'Đang hoạt động',
+  LOCKED: 'Đã khóa',
 };

@@ -62,6 +62,12 @@ export class ApplicationService {
     if (!company) {
       throw new ApiError(404, 'Bạn cần tạo hồ sơ doanh nghiệp trước khi quản lý ứng tuyển.');
     }
+    if (company.status === 'LOCKED') {
+      throw new ApiError(
+        403,
+        'Doanh nghiệp của bạn đang bị khóa. Mọi thao tác quản lý ứng tuyển tạm thời dừng.',
+      );
+    }
     return company;
   }
 
@@ -131,7 +137,13 @@ export class ApplicationService {
     if (!job) {
       throw new ApiError(404, 'Không tìm thấy tin tuyển dụng.');
     }
-    if (job.status !== 'PUBLISHED' || job.deadline < todayIsoDate()) {
+    const company = await CompanyRepository.findById(job.companyId);
+    // Doanh nghiệp bị khóa: tin tạm thời không nhận ứng tuyển.
+    if (
+      job.status !== 'PUBLISHED' ||
+      job.deadline < todayIsoDate() ||
+      company?.status === 'LOCKED'
+    ) {
       throw new ApiError(409, 'Tin tuyển dụng đã đóng hoặc hết hạn, không thể ứng tuyển.');
     }
 
@@ -142,7 +154,6 @@ export class ApplicationService {
 
     const resumeId = await ApplicationService.resolveResumeId(studentId, values.resumeId);
     const student = await UserRepository.findById(studentId);
-    const company = await CompanyRepository.findById(job.companyId);
 
     const applicationId = await sequelize.transaction(async (transaction) => {
       const application = await ApplicationRepository.create(
@@ -321,6 +332,12 @@ export class ApplicationService {
       const company = await CompanyRepository.findByOwnerUserId(userId);
       if (!company || application.job?.companyId !== company.id) {
         throw new ApiError(404, 'Không tìm thấy đơn ứng tuyển.');
+      }
+      if (company.status === 'LOCKED') {
+        throw new ApiError(
+          403,
+          'Doanh nghiệp của bạn đang bị khóa. Mọi thao tác quản lý ứng tuyển tạm thời dừng.',
+        );
       }
     } else {
       throw new ApiError(403, 'Bạn không có quyền truy cập chức năng này.');

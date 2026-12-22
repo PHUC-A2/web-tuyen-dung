@@ -1,6 +1,6 @@
 import { Op, type IncludeOptions, type Transaction, type WhereOptions } from 'sequelize';
 import { Company, Industry, User } from '@/models';
-import type { VerificationStatus } from '@/types/enums';
+import type { CompanyStatus, VerificationStatus } from '@/types/enums';
 import type { AdminCompanyListQuery } from '@/types/admin';
 
 /**
@@ -80,6 +80,14 @@ export class CompanyRepository {
       },
       { where: { id }, transaction },
     );
+  }
+
+  static async updateStatus(
+    id: number,
+    status: CompanyStatus,
+    transaction?: Transaction,
+  ): Promise<void> {
+    await Company.update({ status }, { where: { id }, transaction });
   }
 
   /* ---------------------------------------------------------------------- */

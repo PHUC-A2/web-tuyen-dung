@@ -1,7 +1,7 @@
 import type { SavedCandidate, User } from '@/models';
 import { ApiError } from '@/lib/http';
 import { hasErrors, validateSavedCandidateInput } from '@/lib/validation';
-import { CandidateRepository, SavedCandidateRepository } from '@/repositories';
+import { CandidateRepository, CompanyRepository, SavedCandidateRepository } from '@/repositories';
 import type { CandidateListItemDto } from '@/types/candidate';
 import type { SavedCandidateDto, SavedCandidateListDto, SavedCandidateListQuery } from '@/types/savedCandidate';
 import { toCandidateListItemDto, type CandidateUser } from './CandidateService';
@@ -65,8 +65,20 @@ export class SavedCandidateService {
     };
   }
 
+  /** Chặn thao tác khi doanh nghiệp của nhà tuyển dụng đang bị khóa. */
+  private static async assertCompanyActive(userId: number): Promise<void> {
+    const company = await CompanyRepository.findByOwnerUserId(userId);
+    if (company?.status === 'LOCKED') {
+      throw new ApiError(
+        403,
+        'Doanh nghiệp của bạn đang bị khóa. Mọi thao tác quản lý hồ sơ đã lưu tạm thời dừng.',
+      );
+    }
+  }
+
   /** T15.1 — lưu hồ sơ: chỉ lưu hồ sơ trong phạm vi quyền (BR09), chống trùng. */
   static async save(userId: number, input: Record<string, unknown>): Promise<SavedCandidateDto> {
+    await SavedCandidateService.assertCompanyActive(userId);
     const { values, errors } = validateSavedCandidateInput(input);
     if (hasErrors(errors)) {
       throw new ApiError(422, 'Dữ liệu lưu hồ sơ không hợp lệ.', errors);
@@ -96,6 +108,7 @@ export class SavedCandidateService {
 
   /** T15.1 — bỏ lưu hồ sơ; 404 nếu hồ sơ chưa từng được lưu. */
   static async unsave(userId: number, studentId: number): Promise<void> {
+    await SavedCandidateService.assertCompanyActive(userId);
     const removed = await SavedCandidateRepository.remove(userId, studentId);
     if (removed === 0) {
       throw new ApiError(404, 'Hồ sơ ứng viên chưa được lưu.');
