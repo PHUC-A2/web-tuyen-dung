@@ -1,4 +1,4 @@
-import { BadgeCheck, Bell, FileText, Send, XCircle, type LucideIcon } from 'lucide-react';
+import { BadgeCheck, Bell, Briefcase, FileText, Send, ShieldCheck, XCircle, type LucideIcon } from 'lucide-react';
 
 /**
  * Tiện ích hiển thị thông báo (T16.2 / UC19): chọn icon theo loại và định dạng thời gian
@@ -10,8 +10,10 @@ import { BadgeCheck, Bell, FileText, Send, XCircle, type LucideIcon } from 'luci
 export function notificationIcon(type: string): LucideIcon {
   if (type.startsWith('APPLICATION_')) return FileText;
   if (type.startsWith('INVITATION_')) return Send;
+  if (type.startsWith('JOB_')) return Briefcase;
   if (type === 'COMPANY_VERIFICATION_APPROVED') return BadgeCheck;
   if (type === 'COMPANY_VERIFICATION_REJECTED') return XCircle;
+  if (type === 'COMPANY_VERIFICATION_PENDING') return ShieldCheck;
   return Bell;
 }
 

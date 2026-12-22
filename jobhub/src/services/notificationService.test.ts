@@ -14,10 +14,11 @@ vi.mock('@/repositories', () => ({
     markRead: vi.fn(),
     markAllRead: vi.fn(),
   },
+  UserRepository: { listActiveIdsByRole: vi.fn() },
 }));
 
 import { ApiError } from '@/lib/http';
-import { NotificationRepository } from '@/repositories';
+import { NotificationRepository, UserRepository } from '@/repositories';
 import { NotificationService, NOTIFICATION_TYPES, toNotificationDto } from './NotificationService';
 
 function makeNotification(overrides: Record<string, unknown> = {}) {
@@ -131,6 +132,39 @@ describe('T16.1 — sinh thông báo theo sự kiện', () => {
 
     const arg = vi.mocked(NotificationRepository.create).mock.calls[0][0];
     expect(arg.message).toContain('Thông tin chưa đầy đủ.');
+  });
+
+  it('jobModerationResultToEmployer: liên kết tới trang quản lý tin (route tồn tại)', async () => {
+    await NotificationService.jobModerationResultToEmployer(9, 'Frontend Developer', 42, true);
+
+    const arg = vi.mocked(NotificationRepository.create).mock.calls[0][0];
+    expect(arg.type).toBe(NOTIFICATION_TYPES.JOB_APPROVED);
+    expect(arg.linkUrl).toBe('/company/jobs/42/edit');
+  });
+
+  it('jobSubmittedToAdmins: gửi cho mọi admin đang hoạt động kèm liên kết trang duyệt', async () => {
+    vi.mocked(UserRepository.listActiveIdsByRole).mockResolvedValue([1, 2]);
+
+    await NotificationService.jobSubmittedToAdmins('Frontend Developer', 42);
+
+    expect(UserRepository.listActiveIdsByRole).toHaveBeenCalledWith('ADMIN');
+    expect(NotificationRepository.create).toHaveBeenCalledTimes(2);
+    const arg = vi.mocked(NotificationRepository.create).mock.calls[0][0];
+    expect(arg.userId).toBe(1);
+    expect(arg.type).toBe(NOTIFICATION_TYPES.JOB_SUBMISSION_PENDING);
+    expect(arg.message).toContain('Frontend Developer');
+    expect(arg.linkUrl).toBe('/admin/jobs/42');
+  });
+
+  it('companyVerificationSubmittedToAdmins: gửi cho admin kèm liên kết chi tiết doanh nghiệp', async () => {
+    vi.mocked(UserRepository.listActiveIdsByRole).mockResolvedValue([5]);
+
+    await NotificationService.companyVerificationSubmittedToAdmins('Acme', 8);
+
+    const arg = vi.mocked(NotificationRepository.create).mock.calls[0][0];
+    expect(arg.userId).toBe(5);
+    expect(arg.type).toBe(NOTIFICATION_TYPES.COMPANY_VERIFICATION_PENDING);
+    expect(arg.linkUrl).toBe('/admin/companies/8');
   });
 });
 

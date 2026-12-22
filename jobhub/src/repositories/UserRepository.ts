@@ -104,6 +104,12 @@ export class UserRepository {
     return User.count({ where });
   }
 
+  /** Id các tài khoản đang hoạt động theo vai trò (dùng gửi thông báo cho admin — T16). */
+  static async listActiveIdsByRole(role: UserRole): Promise<number[]> {
+    const rows = await User.findAll({ where: { role, status: 'ACTIVE' }, attributes: ['id'] });
+    return rows.map((row) => row.id);
+  }
+
   /** Cập nhật thông tin hiển thị được phép chỉnh sửa bởi admin (họ tên, số điện thoại). */
   static async updateAdminInfo(id: number, input: { fullName: string; phone: string | null }): Promise<void> {
     await User.update({ fullName: input.fullName, phone: input.phone }, { where: { id } });

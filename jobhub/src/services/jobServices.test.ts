@@ -35,6 +35,10 @@ vi.mock('@/repositories', () => ({
   AuditLogRepository: { create: vi.fn() },
 }));
 
+vi.mock('./NotificationService', () => ({
+  NotificationService: { jobSubmittedToAdmins: vi.fn() },
+}));
+
 import { ApiError } from '@/lib/http';
 import {
   AuditLogRepository,
@@ -45,6 +49,7 @@ import {
   JobSkillRepository,
 } from '@/repositories';
 import { JobService } from './JobService';
+import { NotificationService } from './NotificationService';
 import type { RequestContext } from '@/types/auth';
 
 /** Assert một promise ném ApiError với đúng status. */
@@ -336,10 +341,19 @@ describe('T08.2 — JobService.submit / close', () => {
 
     const job = await JobService.submit(1, 1, CONTEXT);
 
-    expect(JobRepository.updateStatus).toHaveBeenCalledWith(1, {
-      status: 'PENDING_APPROVAL',
-      rejectionReason: null,
-    });
+    expect(JobRepository.updateStatus).toHaveBeenCalledWith(
+      1,
+      {
+        status: 'PENDING_APPROVAL',
+        rejectionReason: null,
+      },
+      expect.anything(),
+    );
+    expect(NotificationService.jobSubmittedToAdmins).toHaveBeenCalledWith(
+      'Thực tập sinh Frontend',
+      1,
+      expect.anything(),
+    );
     expect(AuditLogRepository.create).toHaveBeenCalledWith(
       expect.objectContaining({ action: 'JOB_SUBMITTED', entityId: 1 }),
     );

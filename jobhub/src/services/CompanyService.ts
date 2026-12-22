@@ -1,8 +1,10 @@
 import { ApiError } from '@/lib/http';
+import { sequelize } from '@/lib/database';
 import { deleteUploadFile } from '@/lib/upload';
 import { hasErrors, validateCompanyInput } from '@/lib/validation';
 import { AuditLogRepository, CatalogRepository, CompanyRepository } from '@/repositories';
 import { toCompanyDto } from './resumeMappers';
+import { NotificationService } from './NotificationService';
 import type { CompanyDto } from '@/types/company';
 import type { RequestContext } from '@/types/auth';
 
@@ -89,12 +91,23 @@ export class CompanyService {
       throw new ApiError(409, 'Hồ sơ doanh nghiệp đã được xác minh.');
     }
 
-    // Xóa dấu vết xác minh cũ (nếu có) và đưa về trạng thái chờ xử lý.
-    await CompanyRepository.updateVerification(company.id, {
-      verificationStatus: 'PENDING',
-      verifiedBy: null,
-      verifiedAt: null,
-      rejectionReason: null,
+    // Xóa dấu vết xác minh cũ (nếu có), đưa về trạng thái chờ xử lý và báo cho admin (T16).
+    await sequelize.transaction(async (transaction) => {
+      await CompanyRepository.updateVerification(
+        company.id,
+        {
+          verificationStatus: 'PENDING',
+          verifiedBy: null,
+          verifiedAt: null,
+          rejectionReason: null,
+        },
+        transaction,
+      );
+      await NotificationService.companyVerificationSubmittedToAdmins(
+        company.name,
+        company.id,
+        transaction,
+      );
     });
 
     try {

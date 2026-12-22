@@ -1,7 +1,7 @@
 import type { Transaction } from 'sequelize';
 import type { Notification } from '@/models';
 import { ApiError } from '@/lib/http';
-import { NotificationRepository } from '@/repositories';
+import { NotificationRepository, UserRepository } from '@/repositories';
 import type {
   NotificationDto,
   NotificationListDto,
@@ -25,8 +25,10 @@ export const NOTIFICATION_TYPES = {
   INVITATION_CANCELLED: 'INVITATION_CANCELLED',
   COMPANY_VERIFICATION_APPROVED: 'COMPANY_VERIFICATION_APPROVED',
   COMPANY_VERIFICATION_REJECTED: 'COMPANY_VERIFICATION_REJECTED',
+  COMPANY_VERIFICATION_PENDING: 'COMPANY_VERIFICATION_PENDING',
   JOB_APPROVED: 'JOB_APPROVED',
   JOB_REJECTED: 'JOB_REJECTED',
+  JOB_SUBMISSION_PENDING: 'JOB_SUBMISSION_PENDING',
 } as const;
 
 export type NotificationType = (typeof NOTIFICATION_TYPES)[keyof typeof NOTIFICATION_TYPES];
@@ -272,10 +274,56 @@ export class NotificationService {
           : `Tin tuyển dụng “${jobTitle}” chưa được duyệt. Lý do: ${
               rejectionReason?.trim() || 'Thông tin chưa đầy đủ.'
             }`,
-        linkUrl: `/company/jobs/${jobId}`,
+        linkUrl: `/company/jobs/${jobId}/edit`,
       },
       transaction,
     );
+  }
+
+  /* ---------------------------------------------------------------------- */
+  /* Sự kiện chờ quản trị viên kiểm duyệt                                    */
+  /* ---------------------------------------------------------------------- */
+
+  /** Thông báo cho toàn bộ quản trị viên khi có tin tuyển dụng mới gửi duyệt (T08.2). */
+  static async jobSubmittedToAdmins(
+    jobTitle: string,
+    jobId: number,
+    transaction?: Transaction,
+  ): Promise<void> {
+    const adminIds = await UserRepository.listActiveIdsByRole('ADMIN');
+    for (const adminId of adminIds) {
+      await NotificationService.notify(
+        {
+          userId: adminId,
+          type: NOTIFICATION_TYPES.JOB_SUBMISSION_PENDING,
+          title: 'Tin tuyển dụng mới chờ duyệt',
+          message: `Tin tuyển dụng “${jobTitle}” vừa được gửi và đang chờ kiểm duyệt.`,
+          linkUrl: `/admin/jobs/${jobId}`,
+        },
+        transaction,
+      );
+    }
+  }
+
+  /** Thông báo cho toàn bộ quản trị viên khi có doanh nghiệp gửi yêu cầu xác minh (T07.2). */
+  static async companyVerificationSubmittedToAdmins(
+    companyName: string,
+    companyId: number,
+    transaction?: Transaction,
+  ): Promise<void> {
+    const adminIds = await UserRepository.listActiveIdsByRole('ADMIN');
+    for (const adminId of adminIds) {
+      await NotificationService.notify(
+        {
+          userId: adminId,
+          type: NOTIFICATION_TYPES.COMPANY_VERIFICATION_PENDING,
+          title: 'Yêu cầu xác minh doanh nghiệp mới',
+          message: `Doanh nghiệp “${companyName}” vừa gửi yêu cầu xác minh hồ sơ.`,
+          linkUrl: `/admin/companies/${companyId}`,
+        },
+        transaction,
+      );
+    }
   }
 
   /* ---------------------------------------------------------------------- */

@@ -43,6 +43,18 @@ export function NotificationBell({ className }: { className?: string }) {
     };
   }, [user]);
 
+  // Làm mới danh sách khi mở chuông để phản ánh thông báo mới mà không cần tải lại trang.
+  function handleToggle() {
+    if (!open) {
+      void apiRequest<NotificationListDto>(`/api/notifications?pageSize=${PREVIEW_SIZE}`)
+        .then((result) => setData(result))
+        .catch(() => {
+          // Giữ nguyên danh sách đã có nếu làm mới thất bại.
+        });
+    }
+    setOpen((prev) => !prev);
+  }
+
   // Đóng dropdown khi click ra ngoài hoặc nhấn Escape.
   useEffect(() => {
     if (!open) return;
@@ -124,7 +136,7 @@ export function NotificationBell({ className }: { className?: string }) {
         aria-label={unreadCount > 0 ? `Thông báo (${unreadCount} chưa đọc)` : 'Thông báo'}
         aria-haspopup="menu"
         aria-expanded={open}
-        onClick={() => setOpen((prev) => !prev)}
+        onClick={handleToggle}
         className="relative inline-flex h-11 w-11 items-center justify-center rounded-md text-text-secondary transition-colors duration-150 ease-out hover:bg-surface-secondary hover:text-primary-700"
       >
         <Bell className="h-5 w-5" aria-hidden="true" />

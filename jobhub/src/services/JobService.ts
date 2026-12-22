@@ -13,6 +13,7 @@ import {
 import type { RequestContext } from '@/types/auth';
 import type { JobDto, JobListQuery, JobListResultDto } from '@/types/job';
 import { toJobDto, toJobListItemDto, type JobWithRelations } from './jobMappers';
+import { NotificationService } from './NotificationService';
 
 /**
  * Nghiệp vụ tin tuyển dụng:
@@ -260,7 +261,14 @@ export class JobService {
       });
     }
 
-    await JobRepository.updateStatus(jobId, { status: 'PENDING_APPROVAL', rejectionReason: null });
+    await sequelize.transaction(async (transaction) => {
+      await JobRepository.updateStatus(
+        jobId,
+        { status: 'PENDING_APPROVAL', rejectionReason: null },
+        transaction,
+      );
+      await NotificationService.jobSubmittedToAdmins(job.title, jobId, transaction);
+    });
     await JobService.writeAudit(userId, 'JOB_SUBMITTED', jobId, context);
     return JobService.getManaged(userId, jobId);
   }

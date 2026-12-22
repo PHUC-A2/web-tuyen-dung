@@ -70,6 +70,10 @@ vi.mock('@/repositories', () => ({
   UserRepository: { findById: vi.fn() },
 }));
 
+vi.mock('./NotificationService', () => ({
+  NotificationService: { companyVerificationSubmittedToAdmins: vi.fn() },
+}));
+
 import { ApiError } from '@/lib/http';
 import { generateResumePdf } from '@/lib/resume-pdf';
 import { parseResumeText, extractResumeText } from '@/lib/resume-extract';
@@ -86,6 +90,7 @@ import {
   StudentSkillRepository,
 } from '@/repositories';
 import { CompanyService } from './CompanyService';
+import { NotificationService } from './NotificationService';
 import { ResumeAnalysisService } from './ResumeAnalysisService';
 import { ResumeService } from './ResumeService';
 import type { RequestContext } from '@/types/auth';
@@ -476,6 +481,12 @@ describe('T07.2 — CompanyService.submitVerification', () => {
     expect(CompanyRepository.updateVerification).toHaveBeenCalledWith(
       3,
       expect.objectContaining({ verificationStatus: 'PENDING', rejectionReason: null }),
+      expect.anything(),
+    );
+    expect(NotificationService.companyVerificationSubmittedToAdmins).toHaveBeenCalledWith(
+      'Công ty ABC',
+      3,
+      expect.anything(),
     );
     expect(AuditLogRepository.create).toHaveBeenCalledWith(
       expect.objectContaining({ action: 'COMPANY_VERIFICATION_SUBMITTED', entityId: 3 }),
