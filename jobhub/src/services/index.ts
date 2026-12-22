@@ -15,3 +15,5 @@ export { ResumeService } from './ResumeService';
 export { ResumeAnalysisService } from './ResumeAnalysisService';
 export { CompanyService } from './CompanyService';
 export { JobService } from './JobService';
+export { MatchingService } from './MatchingService';
+export { CandidateService } from './CandidateService';

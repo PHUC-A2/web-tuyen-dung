@@ -13,3 +13,5 @@ export { ResumeController } from './ResumeController';
 export { CatalogController } from './CatalogController';
 export { CompanyController } from './CompanyController';
 export { JobController } from './JobController';
+export { MatchingController } from './MatchingController';
+export { CandidateController } from './CandidateController';

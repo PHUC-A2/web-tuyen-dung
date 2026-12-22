@@ -20,7 +20,9 @@ import {
   type UserRole,
   type WorkMode,
 } from '@/types/enums';
+import type { CandidateListQuery } from '@/types/candidate';
 import type { JobListQuery } from '@/types/job';
+import { MATCHING_RECALCULATE_SCOPES, type MatchingRecalculateScope } from '@/types/matching';
 import {
   RESUME_TEMPLATES,
   type ResumeContentDto,
@@ -1272,6 +1274,88 @@ export function validateJobListQuery(searchParams: URLSearchParams): JobListQuer
   }
 
   return query;
+}
+
+/* -------------------------------------------------------------------------- */
+/* T10 — Tìm kiếm & lọc sinh viên (Nhà tuyển dụng)                            */
+/* -------------------------------------------------------------------------- */
+
+/** Bộ lọc danh sách ứng viên: bỏ qua giá trị không hợp lệ (truy vấn chỉ đọc). */
+export function validateCandidateListQuery(searchParams: URLSearchParams): CandidateListQuery {
+  const query: CandidateListQuery = { page: 1, pageSize: 12 };
+
+  const keyword = asString(searchParams.get('keyword'));
+  if (keyword) query.keyword = keyword.slice(0, 150);
+
+  const universityId = asRequiredId(searchParams.get('universityId'));
+  if (universityId !== null) query.universityId = universityId;
+
+  const majorId = asRequiredId(searchParams.get('majorId'));
+  if (majorId !== null) query.majorId = majorId;
+
+  const studyYear = asOptionalNumber(searchParams.get('studyYear'));
+  if (studyYear !== null && Number.isInteger(studyYear) && studyYear > 0 && studyYear <= 10) {
+    query.studyYear = studyYear;
+  }
+
+  const workMode = asString(searchParams.get('workMode')).toUpperCase();
+  if (WORK_MODES.includes(workMode as WorkMode)) query.workMode = workMode as WorkMode;
+
+  const experience = asString(searchParams.get('hasExperience')).toLowerCase();
+  if (experience === 'true' || experience === '1') query.hasExperience = true;
+
+  const skillIds = asIdList(searchParams.getAll('skillIds').flatMap((value) => value.split(',')));
+  if (skillIds.length > 0) query.skillIds = skillIds.slice(0, 20);
+
+  const page = asOptionalNumber(searchParams.get('page'));
+  if (page !== null && Number.isInteger(page) && page > 0) query.page = page;
+
+  const pageSize = asOptionalNumber(searchParams.get('pageSize'));
+  if (pageSize !== null && Number.isInteger(pageSize) && pageSize > 0) {
+    query.pageSize = Math.min(pageSize, 50);
+  }
+
+  return query;
+}
+
+/* -------------------------------------------------------------------------- */
+/* T11 — Matching Engine (tính lại kết quả)                                    */
+/* -------------------------------------------------------------------------- */
+
+export interface MatchingRecalculateValues {
+  scope: MatchingRecalculateScope;
+  studentId: number | null;
+  jobId: number | null;
+}
+
+/**
+ * T11.2 — dữ liệu yêu cầu tính lại Matching: phạm vi hợp lệ và id tương ứng
+ * (PAIR cần cả hai; STUDENT chỉ cần studentId; JOB chỉ cần jobId; ALL không cần).
+ */
+export function validateMatchingRecalculateInput(
+  input: Record<string, unknown>,
+): ValidationResult<MatchingRecalculateValues> {
+  const errors: FieldErrors = {};
+
+  const scopeRaw = asString(input.scope).toUpperCase();
+  const scope = MATCHING_RECALCULATE_SCOPES.includes(scopeRaw as MatchingRecalculateScope)
+    ? (scopeRaw as MatchingRecalculateScope)
+    : null;
+  if (!scope) errors.scope = 'Phạm vi tính lại không hợp lệ.';
+
+  const studentId = input.studentId === undefined ? null : asRequiredId(input.studentId);
+  const jobId = input.jobId === undefined ? null : asRequiredId(input.jobId);
+
+  if (scope === 'PAIR') {
+    if (studentId === null) errors.studentId = 'Vui lòng chọn sinh viên để tính lại cặp Matching.';
+    if (jobId === null) errors.jobId = 'Vui lòng chọn tin tuyển dụng để tính lại cặp Matching.';
+  } else if (scope === 'STUDENT' && studentId === null) {
+    errors.studentId = 'Vui lòng chọn sinh viên để tính lại.';
+  } else if (scope === 'JOB' && jobId === null) {
+    errors.jobId = 'Vui lòng chọn tin tuyển dụng để tính lại.';
+  }
+
+  return { values: { scope: scope ?? 'ALL', studentId, jobId }, errors };
 }
 
 export function hasErrors(errors: FieldErrors): boolean {

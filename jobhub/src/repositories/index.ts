@@ -56,3 +56,8 @@ export { JobSkillRepository } from './JobSkillRepository';
 export type { JobSkillInput } from './JobSkillRepository';
 export { JobMajorRepository } from './JobMajorRepository';
 export type { JobMajorInput } from './JobMajorRepository';
+export { MatchingConfigurationRepository } from './MatchingConfigurationRepository';
+export { MatchingResultRepository } from './MatchingResultRepository';
+export type { UpsertMatchingResultInput } from './MatchingResultRepository';
+export { MatchingRepository } from './MatchingRepository';
+export { CandidateRepository } from './CandidateRepository';

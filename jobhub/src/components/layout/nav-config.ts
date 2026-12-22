@@ -103,7 +103,10 @@ export const EMPLOYER_NAV: SidebarNavGroup[] = [
   },
   {
     title: 'Tuyển dụng',
-    items: [{ key: 'jobs', label: 'Tin tuyển dụng', href: '/company/jobs', icon: Briefcase }],
+    items: [
+      { key: 'jobs', label: 'Tin tuyển dụng', href: '/company/jobs', icon: Briefcase },
+      { key: 'candidates', label: 'Ứng viên', href: '/company/candidates', icon: Users },
+    ],
   },
 ];
 
