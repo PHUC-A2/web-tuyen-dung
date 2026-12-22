@@ -1,4 +1,5 @@
 import { ApiError } from '@/lib/http';
+import { deleteUploadFile } from '@/lib/upload';
 import { hasErrors, validateProfileInput } from '@/lib/validation';
 import { StudentProfileRepository, UserRepository } from '@/repositories';
 import { toProfileUserDto, toStudentProfileDto } from './profileMappers';
@@ -35,6 +36,15 @@ export class ProfileService {
       avatarUrl = input.avatarUrl;
     } else if (input.avatarUrl === null) {
       avatarUrl = null;
+    }
+
+    // Khi avatar bị thay thế/gỡ bỏ, xóa tệp cũ trên đĩa để không tồn đọng.
+    if (avatarUrl !== undefined) {
+      const current = await UserRepository.findById(userId);
+      const previous = current?.avatarUrl ?? null;
+      if (previous && previous !== avatarUrl) {
+        await deleteUploadFile(previous);
+      }
     }
 
     await UserRepository.updateProfileInfo(userId, {

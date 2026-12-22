@@ -7,16 +7,16 @@ const FOOTER_GROUPS: { title: string; links: { label: string; href: string }[] }
     title: 'Dành cho sinh viên',
     links: [
       { label: 'Tìm việc làm', href: '/jobs' },
-      { label: 'Tạo CV trực tuyến', href: '/resumes' },
-      { label: 'Việc làm gợi ý', href: '/dashboard/matches' },
+      { label: 'Tạo CV trực tuyến', href: '/cv' },
+      { label: 'Việc làm gợi ý', href: '/matching' },
       { label: 'Cẩm nang nghề nghiệp', href: '/blog' },
     ],
   },
   {
     title: 'Dành cho doanh nghiệp',
     links: [
-      { label: 'Đăng tin tuyển dụng', href: '/employer/jobs/new' },
-      { label: 'Tìm ứng viên', href: '/employer/candidates' },
+      { label: 'Đăng tin tuyển dụng', href: '/company/jobs/create' },
+      { label: 'Tìm ứng viên', href: '/company/candidates' },
       { label: 'Bảng giá dịch vụ', href: '/pricing' },
       { label: 'Liên hệ tư vấn', href: '/contact' },
     ],

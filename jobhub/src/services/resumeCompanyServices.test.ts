@@ -17,6 +17,7 @@ vi.mock('@/lib/resume-pdf', () => ({
 
 vi.mock('@/lib/upload', () => ({
   saveCvUpload: vi.fn(),
+  deleteUploadFile: vi.fn(),
 }));
 
 vi.mock('@/lib/resume-extract', () => ({

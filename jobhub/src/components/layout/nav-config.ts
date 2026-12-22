@@ -43,7 +43,6 @@ export const ADMIN_NAV: SidebarNavGroup[] = [
       { key: 'users', label: 'Người dùng', href: '/admin/users', icon: Users },
       { key: 'companies', label: 'Doanh nghiệp', href: '/admin/companies', icon: Building },
       { key: 'jobs', label: 'Tin tuyển dụng', href: '/admin/jobs', icon: Briefcase },
-      { key: 'applications', label: 'Ứng tuyển', href: '/admin/applications', icon: Inbox },
     ],
   },
   {
@@ -82,7 +81,6 @@ export const DASHBOARD_NAV: SidebarNavGroup[] = [
     title: 'Việc làm',
     items: [
       { key: 'matches', label: 'Việc làm phù hợp', href: '/matching', icon: Sparkles },
-      { key: 'saved', label: 'Việc làm đã lưu', href: '/dashboard/saved', icon: Briefcase },
       { key: 'applications', label: 'Đơn ứng tuyển', href: '/applications', icon: Inbox },
       { key: 'invitations', label: 'Lời mời', href: '/invitations', icon: Bell },
     ],

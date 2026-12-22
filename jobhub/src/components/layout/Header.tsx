@@ -20,7 +20,6 @@ interface ClientNavItem {
 const CLIENT_NAV: ClientNavItem[] = [
   { key: 'home', label: 'Trang chủ', href: '/' },
   { key: 'jobs', label: 'Việc làm', href: '/jobs' },
-  { key: 'companies', label: 'Doanh nghiệp', href: '/companies' },
   { key: 'about', label: 'Về chúng tôi', href: '/about' },
 ];
 
@@ -103,7 +102,10 @@ export function Header() {
                     key: 'profile',
                     label: 'Hồ sơ cá nhân',
                     icon: <User className="h-4 w-4" aria-hidden="true" />,
-                    onClick: () => router.push(user.role === 'ADMIN' ? '/admin' : '/dashboard/profile'),
+                    onClick: () =>
+                      router.push(
+                        user.role === 'ADMIN' ? '/admin' : user.role === 'EMPLOYER' ? '/company' : '/profile',
+                      ),
                   },
                   {
                     key: 'logout',

@@ -1,4 +1,5 @@
 import { ApiError } from '@/lib/http';
+import { deleteUploadFile } from '@/lib/upload';
 import { hasErrors, validateCompanyInput } from '@/lib/validation';
 import { AuditLogRepository, CatalogRepository, CompanyRepository } from '@/repositories';
 import { toCompanyDto } from './resumeMappers';
@@ -67,6 +68,10 @@ export class CompanyService {
 
     if (existing) {
       await CompanyRepository.update(existing.id, payload);
+      // Xóa logo cũ trên đĩa khi bị thay thế/gỡ bỏ.
+      if (existing.logoUrl && existing.logoUrl !== payload.logoUrl) {
+        await deleteUploadFile(existing.logoUrl);
+      }
     } else {
       await CompanyRepository.create({ ownerUserId: userId, ...payload });
     }

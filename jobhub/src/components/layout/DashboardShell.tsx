@@ -105,7 +105,10 @@ export function DashboardShell({ variant, title, userName = 'Người dùng', br
                   key: 'settings',
                   label: 'Cài đặt',
                   icon: <SlidersHorizontal className="h-4 w-4" aria-hidden="true" />,
-                  onClick: () => router.push(variant === 'admin' ? '/admin' : '/dashboard/settings'),
+                  onClick: () =>
+                    router.push(
+                      variant === 'admin' ? '/admin' : variant === 'employer' ? '/company' : '/profile/preferences',
+                    ),
                 },
                 {
                   key: 'logout',

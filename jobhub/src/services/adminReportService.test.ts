@@ -81,7 +81,7 @@ describe('T19.2 — AdminReportService.getDetail', () => {
     const detail = await AdminReportService.getDetail(7);
 
     expect(detail.target.label).toBe('Acme');
-    expect(detail.target.href).toBe('/companies/acme');
+    expect(detail.target.href).toBeNull();
     expect(detail.target.exists).toBe(true);
   });
 });

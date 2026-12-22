@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { mkdir, writeFile } from 'node:fs/promises';
+import { mkdir, unlink, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { ApiError } from './http';
 
@@ -100,4 +100,29 @@ export async function saveCvUpload(
     originalName: file.name.replace(/\.[^.]+$/, '').slice(0, 255),
     extension: extension as 'pdf' | 'docx',
   };
+}
+
+/**
+ * Xóa tệp đã tải lên khỏi đĩa dựa trên URL công khai `/uploads/...`.
+ *
+ * Chỉ tác động tới tệp nằm trong `public/uploads` (bỏ qua URL ngoài/`null` để an toàn).
+ * Tệp đã không còn sẽ được bỏ qua êm thay vì báo lỗi, nhờ đó luồng nghiệp vụ DB
+ * không bị chặn khi dọn dẹp tệp.
+ */
+export async function deleteUploadFile(url: string | null | undefined): Promise<void> {
+  if (!url || typeof url !== 'string' || !url.startsWith('/uploads/')) return;
+
+  const uploadsRoot = path.join(process.cwd(), 'public', 'uploads');
+  const absolute = path.resolve(process.cwd(), 'public', url.replace(/^\/+/, ''));
+
+  // Chặn path traversal: chỉ cho phép xóa trong thư mục uploads.
+  if (absolute !== uploadsRoot && !absolute.startsWith(`${uploadsRoot}${path.sep}`)) return;
+
+  try {
+    await unlink(absolute);
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== 'ENOENT') {
+      console.error('[upload] Không xóa được tệp:', url, error);
+    }
+  }
 }

@@ -76,8 +76,14 @@ export class ResumeRepository {
     await Resume.update({ isDefault: false }, { where: { studentId, isDefault: true }, transaction });
   }
 
-  /** Ẩn CV khỏi danh sách (không xóa vật lý dữ liệu nghiệp vụ). */
+  /**
+   * Ẩn CV khỏi danh sách (không xóa vật lý dữ liệu nghiệp vụ) và gỡ liên kết tới
+   * các tệp đã xóa trên đĩa (CV tải lên gốc + PDF đã xuất).
+   */
   static async archive(id: number): Promise<void> {
-    await Resume.update({ status: 'ARCHIVED', isDefault: false }, { where: { id } });
+    await Resume.update(
+      { status: 'ARCHIVED', isDefault: false, originalFileUrl: null, generatedFileUrl: null },
+      { where: { id } },
+    );
   }
 }

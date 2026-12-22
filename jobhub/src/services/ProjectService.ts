@@ -1,4 +1,5 @@
 import { ApiError } from '@/lib/http';
+import { deleteUploadFile } from '@/lib/upload';
 import { hasErrors, validateProjectInput } from '@/lib/validation';
 import { CatalogRepository, StudentProjectRepository } from '@/repositories';
 import { toProjectDto } from './profileMappers';
@@ -57,7 +58,7 @@ export class ProjectService {
     id: number,
     input: Record<string, unknown>,
   ): Promise<ProjectDto> {
-    await ProjectService.findOwned(userId, id);
+    const record = await ProjectService.findOwned(userId, id);
 
     const { values, errors } = validateProjectInput(input);
     if (hasErrors(errors)) {
@@ -70,12 +71,19 @@ export class ProjectService {
     await StudentProjectRepository.update(id, projectValues);
     await StudentProjectRepository.setSkills(id, skillIds);
 
+    // Xóa ảnh cũ trên đĩa khi bị thay thế/gỡ bỏ.
+    if (record.imageUrl && record.imageUrl !== projectValues.imageUrl) {
+      await deleteUploadFile(record.imageUrl);
+    }
+
     const full = await ProjectService.findOwned(userId, id);
     return toProjectDto(full);
   }
 
   static async remove(userId: number, id: number): Promise<void> {
-    await ProjectService.findOwned(userId, id);
+    const record = await ProjectService.findOwned(userId, id);
     await StudentProjectRepository.deleteById(id);
+    // Xóa ảnh dự án trên đĩa (chỉ tác động tệp tải lên nội bộ).
+    await deleteUploadFile(record.imageUrl);
   }
 }

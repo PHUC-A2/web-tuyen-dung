@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { mkdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { ApiError } from '@/lib/http';
+import { deleteUploadFile } from '@/lib/upload';
 import { generateResumePdf } from '@/lib/resume-pdf';
 import { hasErrors, validateResumeInput } from '@/lib/validation';
 import { sequelize } from '@/lib/database';
@@ -171,8 +172,13 @@ export class ResumeService {
   }
 
   static async remove(userId: number, id: number): Promise<void> {
-    await ResumeService.findOwned(userId, id);
+    const resume = await ResumeService.findOwned(userId, id);
     await ResumeRepository.archive(id);
+    // Xóa tệp vật lý trên đĩa: CV tải lên gốc và PDF đã xuất (nếu có).
+    await Promise.all([
+      deleteUploadFile(resume.originalFileUrl),
+      deleteUploadFile(resume.generatedFileUrl),
+    ]);
   }
 
   /** T06.1 — xuất PDF từ `content_json`, lưu tệp và cập nhật `generated_file_url`. */
@@ -192,6 +198,11 @@ export class ResumeService {
 
     const generatedFileUrl = `/uploads/resumes/${fileName}`;
     await ResumeRepository.update(id, { generatedFileUrl });
+
+    // Dọn PDF của lần xuất trước để không tồn đọng tệp cũ trên đĩa.
+    if (resume.generatedFileUrl && resume.generatedFileUrl !== generatedFileUrl) {
+      await deleteUploadFile(resume.generatedFileUrl);
+    }
 
     return ResumeService.getDetail(userId, id);
   }

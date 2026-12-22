@@ -232,8 +232,8 @@ export function AdminCompanyDetailSection({ company }: { company: AdminCompanyDe
             <InfoRow icon={<Mail className="h-4 w-4" aria-hidden="true" />} label="Email" value={company.ownerEmail} />
             <InfoRow
               icon={<FileText className="h-4 w-4" aria-hidden="true" />}
-              label="Đường dẫn hồ sơ"
-              value={`/companies/${company.slug}`}
+              label="Định danh hồ sơ"
+              value={company.slug}
             />
             <InfoRow
               icon={<CheckCircle2 className="h-4 w-4" aria-hidden="true" />}

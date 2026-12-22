@@ -40,8 +40,8 @@ function targetKey(type: ReportTargetType, id: number): string {
 /** Liên kết công khai tới đối tượng bị báo cáo (nếu có). */
 function toTargetHref(type: ReportTargetType, slug: string | null): string | null {
   if (!slug) return null;
-  if (type === 'COMPANY') return `/companies/${slug}`;
   if (type === 'JOB') return `/jobs/${slug}`;
+  // Doanh nghiệp chưa có trang công khai nên không tạo liên kết để tránh dẫn tới trang không tồn tại.
   return null;
 }
 
