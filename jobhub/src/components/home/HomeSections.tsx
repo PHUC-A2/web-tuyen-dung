@@ -54,9 +54,9 @@ export function HomeRoleCta() {
 
   return (
     <Card variant="highlighted" padding="lg" className="flex flex-col items-center gap-4 text-center">
-      <h2 className="text-h3 font-bold text-text-primary">Bạn là doanh nghiệp đang tìm kiếm nhân tài?</h2>
+      <h2 className="text-h3 font-bold text-text-primary">Bạn là sinh viên đang tìm kiếm việc làm, hay doanh nghiệp đang tìm kiếm nhân tài?</h2>
       <p className="max-w-2xl text-body text-text-secondary">
-        Đăng tin tuyển dụng miễn phí và tiếp cận hàng nghìn sinh viên đang tìm cơ hội việc làm trên toàn quốc.
+        Sinh viên có thể tìm việc làm theo tiêu chí và doanh nghiệp có thể tìm kiếm ứng viên phù hợp.
       </p>
       <div className="flex flex-col gap-3 sm:flex-row">
         {user?.role === 'EMPLOYER' ? (
@@ -69,7 +69,7 @@ export function HomeRoleCta() {
           </Button>
         ) : (
           <Button size="lg" leftIcon={<Rocket className="h-4 w-4" aria-hidden="true" />} onClick={() => router.push('/register')}>
-            Đăng ký doanh nghiệp
+            Đăng ký ngay
           </Button>
         )}
         <Button
@@ -78,7 +78,7 @@ export function HomeRoleCta() {
           leftIcon={<Search className="h-4 w-4" aria-hidden="true" />}
           onClick={() => router.push('/company/candidates')}
         >
-          Tìm ứng viên
+          Tìm kiếm...
         </Button>
       </div>
     </Card>

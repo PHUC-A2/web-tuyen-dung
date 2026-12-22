@@ -104,7 +104,7 @@ export default function PricingPage() {
                 href={plan.primaryCta.href}
                 className={
                   plan.highlighted
-                    ? 'inline-flex h-11 w-full items-center justify-center gap-2 rounded-md bg-primary-600 px-5 text-body font-semibold text-text-inverse transition-colors duration-150 ease-out hover:bg-primary-800'
+                    ? 'inline-flex h-11 w-full items-center justify-center gap-2 rounded-md bg-primary-600 px-5 text-body font-semibold text-text-inverse! transition-colors duration-150 ease-out hover:bg-primary-800'
                     : 'inline-flex h-11 w-full items-center justify-center gap-2 rounded-md bg-surface px-5 text-body font-semibold text-primary-700 ring-1 ring-inset ring-border-strong transition-colors duration-150 ease-out hover:bg-primary-50'
                 }
               >

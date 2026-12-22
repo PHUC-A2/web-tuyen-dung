@@ -78,10 +78,15 @@ a {
   }
 }
 
-:focus-visible {
-  outline: 2px solid var(--color-border-focus);
-  outline-offset: 2px;
-  border-radius: var(--radius-xs);
+/* Vòng focus mặc định toàn cục. Đặt trong `@layer base` để các utility của Tailwind
+   (ví dụ `focus:outline-none`, `rounded-full`, `focus:ring-*`) có thể ghi đè khi thành phần
+   tự xử lý trạng thái focus — tránh viền vuông lộ ra trên ô tìm kiếm bo tròn khi đang nhập. */
+@layer base {
+  :focus-visible {
+    outline: 2px solid var(--color-border-focus);
+    outline-offset: 2px;
+    border-radius: var(--radius-xs);
+  }
 }
 
 ::placeholder {

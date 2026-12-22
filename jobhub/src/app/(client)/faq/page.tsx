@@ -120,8 +120,8 @@ export default function FaqPage() {
             href="/contact"
             className="inline-flex h-11 shrink-0 items-center justify-center gap-2 rounded-md bg-primary-600 px-5 text-body font-semibold text-text-inverse transition-colors duration-150 ease-out hover:bg-primary-800"
           >
-            <MessageCircle className="h-4 w-4" aria-hidden="true" />
-            Liên hệ hỗ trợ
+            <MessageCircle className="h-4 w-4 text-text-inverse" aria-hidden="true" />
+            <span className="text-body font-semibold text-text-inverse">Liên hệ hỗ trợ</span>
             <ArrowRight className="h-4 w-4" aria-hidden="true" />
           </Link>
         </Card>
