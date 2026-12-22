@@ -16,6 +16,10 @@ export const sequelize =
     host: env.db.host,
     port: env.db.port,
     dialect: 'mysql',
+    dialectOptions: {
+      // Cho phép xác thực caching_sha2_password khi kết nối cục bộ không dùng TLS.
+      allowPublicKeyRetrieval: true,
+    },
     logging: env.isDevelopment
       ? (message: string) => console.log(`[sequelize] ${message}`)
       : false,

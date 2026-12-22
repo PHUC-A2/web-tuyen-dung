@@ -12,6 +12,10 @@ const base = {
   host: process.env.DB_HOST,
   port: Number(process.env.DB_PORT || 3306),
   dialect: 'mysql',
+  dialectOptions: {
+    // Cho phép xác thực caching_sha2_password khi kết nối cục bộ không dùng TLS.
+    allowPublicKeyRetrieval: true,
+  },
   define: {
     underscored: true,
     timestamps: true,
