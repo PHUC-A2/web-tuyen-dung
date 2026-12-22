@@ -18,12 +18,18 @@ vi.mock('@/repositories', () => ({
     listStudents: vi.fn(),
     findStudent: vi.fn(),
   },
-  MatchingResultRepository: { upsert: vi.fn() },
+  MatchingResultRepository: { upsert: vi.fn(), listSuggestedJobs: vi.fn(), listSuggestedCandidates: vi.fn() },
+  JobRepository: { listWithRelationsByIds: vi.fn() },
+  CandidateRepository: { listWithRelationsByIds: vi.fn() },
 }));
+
+vi.mock('./JobService', () => ({ JobService: { getManaged: vi.fn() } }));
 
 import { ApiError } from '@/lib/http';
 import {
   AuditLogRepository,
+  CandidateRepository,
+  JobRepository,
   MatchingConfigurationRepository,
   MatchingRepository,
   MatchingResultRepository,
@@ -31,6 +37,7 @@ import {
 import type { RequestContext } from '@/types/auth';
 import type { MatchingThresholdsDto, MatchingWeightsDto } from '@/types/matching';
 import { classifyMatch, evaluateMatch, inferStudentLevel } from './MatchingEngine';
+import { JobService } from './JobService';
 import { MatchingService } from './MatchingService';
 
 const WEIGHTS: MatchingWeightsDto = { skill: 35, major: 25, level: 15, workMode: 10, location: 10, portfolio: 5 };
@@ -352,8 +359,9 @@ describe('T11.2 — MatchingService.recalculate', () => {
     expect(MatchingResultRepository.upsert).toHaveBeenCalledTimes(1);
     const input = vi.mocked(MatchingResultRepository.upsert).mock.calls[0][0];
     expect(input).toMatchObject({ studentId: 5, jobId: 1, configId: 1, totalScore: 100 });
-    expect(input.explanation.skills).toBeDefined();
-    expect(input.explanation.major).toBeDefined();
+    const explanation = input.explanation as { skills?: unknown; major?: unknown } | null;
+    expect(explanation?.skills).toBeDefined();
+    expect(explanation?.major).toBeDefined();
     expect(result).toMatchObject({ scope: 'PAIR', configId: 1, pairs: 1, created: 1, updated: 0 });
     expect(AuditLogRepository.create).toHaveBeenCalledWith(
       expect.objectContaining({ action: 'MATCHING_RECALCULATED', entityId: 1 }),
@@ -407,5 +415,201 @@ describe('T11.2 — MatchingService.recalculate', () => {
 
     expect(result.pairs).toBe(1);
     consoleSpy.mockRestore();
+  });
+});
+
+/* -------------------------------------------------------------------------- */
+/* T12/T13 — Danh sách gợi ý (gợi ý việc làm & gợi ý ứng viên)               */
+/* -------------------------------------------------------------------------- */
+
+/** Một dòng `matching_results` (DECIMAL dạng chuỗi) đã tính sẵn. */
+function makeResultRow(overrides: Record<string, unknown> = {}) {
+  return {
+    id: 1,
+    studentId: 5,
+    jobId: 1,
+    configId: 1,
+    totalScore: '90.00',
+    explanation: { skills: { score: 90, reason: 'Đáp ứng 1/1 kỹ năng.' } },
+    ...overrides,
+  } as never;
+}
+
+/** Tin tuyển dụng kèm quan hệ tối thiểu để dựng Job Card. */
+function makeJobCard(overrides: Record<string, unknown> = {}) {
+  return {
+    id: 1,
+    companyId: 1,
+    slug: 'frontend-developer',
+    title: 'Frontend Developer',
+    company: null,
+    industry: null,
+    jobSkills: [],
+    employmentType: 'FULL_TIME',
+    jobLevel: 'FRESHER',
+    workMode: 'ONSITE',
+    salaryMin: '1000',
+    salaryMax: '2000',
+    salaryCurrency: 'VND',
+    isSalaryNegotiable: false,
+    location: 'Hà Nội',
+    province: 'Hà Nội',
+    deadline: '2030-01-01',
+    status: 'PUBLISHED',
+    publishedAt: new Date('2026-01-01T00:00:00Z'),
+    createdAt: new Date('2026-01-01T00:00:00Z'),
+    ...overrides,
+  } as never;
+}
+
+/** Sinh viên kèm quan hệ tối thiểu để dựng Candidate Card. */
+function makeCandidateStub(overrides: Record<string, unknown> = {}) {
+  return {
+    id: 5,
+    fullName: 'Nguyễn Văn A',
+    avatarUrl: null,
+    studentProfile: {
+      province: 'Hà Nội',
+      headline: 'Frontend Developer',
+      desiredPosition: 'Frontend',
+      profileVisibility: 'PUBLIC',
+    },
+    educations: [],
+    studentSkills: [],
+    workPreferences: [],
+    experiences: [],
+    projects: [],
+    ...overrides,
+  } as never;
+}
+
+describe('T12 — MatchingService.listSuggestedJobs', () => {
+  it('xếp hạng theo điểm giảm dần và suy ra mức phù hợp (BR04/BR08)', async () => {
+    vi.mocked(MatchingConfigurationRepository.findActive).mockResolvedValue(makeConfig());
+    vi.mocked(MatchingResultRepository.listSuggestedJobs).mockResolvedValue({
+      rows: [
+        makeResultRow({ id: 1, jobId: 2, totalScore: '90.00' }),
+        makeResultRow({ id: 2, jobId: 1, totalScore: '60.00', explanation: null }),
+      ],
+      count: 2,
+    } as never);
+    vi.mocked(JobRepository.listWithRelationsByIds).mockResolvedValue([
+      makeJobCard({ id: 1 }),
+      makeJobCard({ id: 2 }),
+    ] as never);
+
+    const result = await MatchingService.listSuggestedJobs(5, { page: 1, pageSize: 9 });
+
+    expect(JobRepository.listWithRelationsByIds).toHaveBeenCalledWith([2, 1]);
+    expect(result.items.map((item) => item.job.id)).toEqual([2, 1]);
+    expect(result.items[0].score).toBe(90);
+    expect(result.items[0].level).toBe('VERY_HIGH');
+    expect(result.items[1].score).toBe(60);
+    expect(result.items[1].level).toBe('FAIR');
+    expect(result.items[1].explanation).toBeNull();
+    expect(result).toMatchObject({ page: 1, pageSize: 9, total: 2, totalPages: 1 });
+  });
+
+  it('lọc theo mức "GOOD" quy đổi thành khoảng điểm [good, veryHigh)', async () => {
+    vi.mocked(MatchingConfigurationRepository.findActive).mockResolvedValue(makeConfig());
+    vi.mocked(MatchingResultRepository.listSuggestedJobs).mockResolvedValue({ rows: [], count: 0 } as never);
+    vi.mocked(JobRepository.listWithRelationsByIds).mockResolvedValue([] as never);
+
+    await MatchingService.listSuggestedJobs(5, { level: 'GOOD', page: 2, pageSize: 6 });
+
+    expect(MatchingResultRepository.listSuggestedJobs).toHaveBeenCalledWith(5, {
+      configId: 1,
+      scoreMin: 70,
+      scoreMax: 85,
+      page: 2,
+      pageSize: 6,
+    });
+  });
+
+  it('trả danh sách rỗng khi sinh viên chưa có kết quả phù hợp', async () => {
+    vi.mocked(MatchingConfigurationRepository.findActive).mockResolvedValue(makeConfig());
+    vi.mocked(MatchingResultRepository.listSuggestedJobs).mockResolvedValue({ rows: [], count: 0 } as never);
+    vi.mocked(JobRepository.listWithRelationsByIds).mockResolvedValue([] as never);
+
+    const result = await MatchingService.listSuggestedJobs(5, { page: 1, pageSize: 9 });
+
+    expect(result.items).toEqual([]);
+    expect(result.total).toBe(0);
+    expect(result.totalPages).toBe(1);
+  });
+
+  it('ném 500 khi chưa có cấu hình Matching đang áp dụng', async () => {
+    vi.mocked(MatchingConfigurationRepository.findActive).mockResolvedValue(null);
+    await expectApiError(MatchingService.listSuggestedJobs(5, { page: 1, pageSize: 9 }), 500);
+  });
+});
+
+describe('T13 — MatchingService.listSuggestedCandidates', () => {
+  it('ném 422 khi thiếu jobId', async () => {
+    await expectApiError(
+      MatchingService.listSuggestedCandidates(9, { jobId: null, page: 1, pageSize: 9 }),
+      422,
+    );
+    expect(JobService.getManaged).not.toHaveBeenCalled();
+  });
+
+  it('ném 404 khi tin không thuộc quyền nhà tuyển dụng (BR03)', async () => {
+    vi.mocked(JobService.getManaged).mockRejectedValue(new ApiError(404, 'Không tìm thấy tin tuyển dụng.'));
+    await expectApiError(
+      MatchingService.listSuggestedCandidates(9, { jobId: 7, page: 1, pageSize: 9 }),
+      404,
+    );
+  });
+
+  it('ném 409 khi tin không ở trạng thái đang hoạt động', async () => {
+    vi.mocked(JobService.getManaged).mockResolvedValue({ status: 'DRAFT', isExpired: false } as never);
+    await expectApiError(
+      MatchingService.listSuggestedCandidates(9, { jobId: 7, page: 1, pageSize: 9 }),
+      409,
+    );
+    expect(MatchingResultRepository.listSuggestedCandidates).not.toHaveBeenCalled();
+  });
+
+  it('xếp hạng ứng viên theo điểm giảm dần kèm lý do (BR09/BR08)', async () => {
+    vi.mocked(JobService.getManaged).mockResolvedValue({ status: 'PUBLISHED', isExpired: false } as never);
+    vi.mocked(MatchingConfigurationRepository.findActive).mockResolvedValue(makeConfig());
+    vi.mocked(MatchingResultRepository.listSuggestedCandidates).mockResolvedValue({
+      rows: [
+        makeResultRow({ id: 1, studentId: 6, totalScore: '88.00' }),
+        makeResultRow({ id: 2, studentId: 5, totalScore: '55.00', explanation: null }),
+      ],
+      count: 2,
+    } as never);
+    vi.mocked(CandidateRepository.listWithRelationsByIds).mockResolvedValue([
+      makeCandidateStub({ id: 5 }),
+      makeCandidateStub({ id: 6 }),
+    ] as never);
+
+    const result = await MatchingService.listSuggestedCandidates(9, { jobId: 7, page: 1, pageSize: 9 });
+
+    expect(JobService.getManaged).toHaveBeenCalledWith(9, 7);
+    expect(CandidateRepository.listWithRelationsByIds).toHaveBeenCalledWith([6, 5]);
+    expect(result.items.map((item) => item.candidate.userId)).toEqual([6, 5]);
+    expect(result.items[0].score).toBe(88);
+    expect(result.items[0].level).toBe('VERY_HIGH');
+    expect(result.items[1].level).toBe('FAIR');
+    expect(result).toMatchObject({ page: 1, pageSize: 9, total: 2, totalPages: 1 });
+  });
+
+  it('lọc theo mức "FAIR" quy đổi thành khoảng điểm [fair, good)', async () => {
+    vi.mocked(JobService.getManaged).mockResolvedValue({ status: 'PUBLISHED', isExpired: false } as never);
+    vi.mocked(MatchingConfigurationRepository.findActive).mockResolvedValue(makeConfig());
+    vi.mocked(MatchingResultRepository.listSuggestedCandidates).mockResolvedValue({ rows: [], count: 0 } as never);
+    vi.mocked(CandidateRepository.listWithRelationsByIds).mockResolvedValue([] as never);
+
+    await MatchingService.listSuggestedCandidates(9, { jobId: 7, level: 'FAIR', page: 1, pageSize: 9 });
+
+    expect(MatchingResultRepository.listSuggestedCandidates).toHaveBeenCalledWith(7, {
+      configId: 1,
+      scoreMin: 50,
+      scoreMax: 70,
+      page: 1,
+      pageSize: 9,
+    });
   });
 });

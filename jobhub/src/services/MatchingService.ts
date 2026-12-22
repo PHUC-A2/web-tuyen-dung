@@ -2,6 +2,7 @@ import { ApiError } from '@/lib/http';
 import {
   hasErrors,
   validateMatchingRecalculateInput,
+  type MatchingCandidateSuggestionValues,
   type MatchingRecalculateValues,
 } from '@/lib/validation';
 import type {
@@ -19,24 +20,43 @@ import type {
 } from '@/models';
 import {
   AuditLogRepository,
+  CandidateRepository,
+  JobRepository,
   MatchingConfigurationRepository,
   MatchingRepository,
   MatchingResultRepository,
 } from '@/repositories';
 import type { RequestContext } from '@/types/auth';
 import type {
+  MatchingCandidateSuggestionDto,
+  MatchingCandidateSuggestionListDto,
   MatchingConfigDto,
+  MatchingExplanationDto,
+  MatchingJobSuggestionDto,
+  MatchingJobSuggestionListDto,
+  MatchingLevel,
   MatchingRecalculateResultDto,
+  MatchingSuggestionQuery,
   MatchingThresholdsDto,
   MatchingWeightsDto,
 } from '@/types/matching';
-import { evaluateMatch, type JobMatchingInput, type StudentMatchingInput } from './MatchingEngine';
+import { toCandidateListItemDto, type CandidateUser } from './CandidateService';
+import { JobService } from './JobService';
+import { toJobListItemDto, type JobWithRelations as JobCardWithRelations } from './jobMappers';
+import {
+  classifyMatch,
+  evaluateMatch,
+  type JobMatchingInput,
+  type StudentMatchingInput,
+} from './MatchingEngine';
 
 /**
- * Nghiệp vụ Matching (T11 — UC11/UC12 phần lõi):
+ * Nghiệp vụ Matching (T11 — UC11/UC12 phần lõi; T12/T13 — danh sách gợi ý):
  * - T11.1: tính điểm theo công thức 6 tiêu chí dùng cấu hình đang áp dụng (`MatchingEngine`).
  * - T11.2: lưu `matching_results` + `explanation` (BR08), tính theo từng cặp sinh viên – tin (BR07),
  *   lưu phiên bản cấu hình (rule 11) và tính lại khi hồ sơ/tin thay đổi (BR14).
+ * - T12: đọc gợi ý việc làm cho sinh viên (chỉ tin PUBLISHED còn hạn — BR04).
+ * - T13: đọc gợi ý ứng viên cho tin (chỉ chủ tin — BR03; hồ sơ trong phạm vi — BR09).
  *
  * Điểm Matching phản ánh mức tương đồng, KHÔNG phải xác suất trúng tuyển.
  */
@@ -90,6 +110,25 @@ function toConfigDto(config: MatchingConfiguration): MatchingConfigDto {
     isActive: config.isActive,
     createdAt: config.createdAt ? config.createdAt.toISOString() : null,
   };
+}
+
+/** Khoảng điểm theo mức phù hợp (suy ra từ ngưỡng) để lọc danh sách gợi ý T12/T13. */
+function toScoreRange(
+  level: MatchingLevel | undefined,
+  thresholds: MatchingThresholdsDto,
+): { scoreMin?: number; scoreMax?: number } {
+  switch (level) {
+    case 'VERY_HIGH':
+      return { scoreMin: thresholds.veryHigh };
+    case 'GOOD':
+      return { scoreMin: thresholds.good, scoreMax: thresholds.veryHigh };
+    case 'FAIR':
+      return { scoreMin: thresholds.fair, scoreMax: thresholds.good };
+    case 'LOW':
+      return { scoreMax: thresholds.fair };
+    default:
+      return {};
+  }
 }
 
 /** Rút yêu cầu của một tin tuyển dụng thành đầu vào cho công thức Matching. */
@@ -319,6 +358,121 @@ export class MatchingService {
       created,
       updated,
       durationMs: Date.now() - startedAt,
+    };
+  }
+
+  /* ---------------------------------------------------------------------- */
+  /* T12 — Gợi ý việc làm phù hợp cho sinh viên (UC11)                      */
+  /* ---------------------------------------------------------------------- */
+
+  /**
+   * T12.1/T12.2 — danh sách việc làm gợi ý cho sinh viên từ kết quả Matching đã tính,
+   * chỉ gồm tin PUBLISHED còn hạn (BR04), xếp theo điểm giảm dần kèm lý do phù hợp (BR08).
+   */
+  static async listSuggestedJobs(
+    studentId: number,
+    query: MatchingSuggestionQuery,
+  ): Promise<MatchingJobSuggestionListDto> {
+    const config = await MatchingService.requireActiveConfig();
+    const thresholds = toThresholds(config);
+    const { scoreMin, scoreMax } = toScoreRange(query.level, thresholds);
+
+    const { rows, count } = await MatchingResultRepository.listSuggestedJobs(studentId, {
+      configId: config.id,
+      scoreMin,
+      scoreMax,
+      page: query.page,
+      pageSize: query.pageSize,
+    });
+
+    const jobs = (await JobRepository.listWithRelationsByIds(
+      rows.map((row) => row.jobId),
+    )) as JobCardWithRelations[];
+    const jobById = new Map(jobs.map((job) => [job.id, job]));
+
+    const items: MatchingJobSuggestionDto[] = [];
+    for (const row of rows) {
+      const job = jobById.get(row.jobId);
+      if (!job) continue;
+      const score = toNumber(row.totalScore);
+      items.push({
+        job: toJobListItemDto(job),
+        score,
+        level: classifyMatch(score, thresholds),
+        explanation: (row.explanation as MatchingExplanationDto | null) ?? null,
+      });
+    }
+
+    return {
+      items,
+      page: query.page,
+      pageSize: query.pageSize,
+      total: count,
+      totalPages: Math.max(1, Math.ceil(count / query.pageSize)),
+    };
+  }
+
+  /* ---------------------------------------------------------------------- */
+  /* T13 — Gợi ý sinh viên phù hợp cho nhà tuyển dụng (UC12)                 */
+  /* ---------------------------------------------------------------------- */
+
+  /**
+   * T13.1/T13.2 — danh sách ứng viên gợi ý cho một tin của nhà tuyển dụng hiện tại:
+   * chỉ chủ tin xem được (BR03), chỉ tin đang hoạt động, chỉ hồ sơ trong phạm vi cho phép
+   * (BR09), xếp theo điểm giảm dần kèm lý do phù hợp (BR08).
+   */
+  static async listSuggestedCandidates(
+    userId: number,
+    values: MatchingCandidateSuggestionValues,
+  ): Promise<MatchingCandidateSuggestionListDto> {
+    if (values.jobId === null) {
+      throw new ApiError(422, 'Dữ liệu không hợp lệ.', {
+        jobId: 'Vui lòng chọn tin tuyển dụng.',
+      });
+    }
+
+    // BR03 — chỉ chủ tin xem được gợi ý ứng viên (404 nếu tin không thuộc quyền).
+    const job = await JobService.getManaged(userId, values.jobId);
+    if (job.status !== 'PUBLISHED' || job.isExpired) {
+      throw new ApiError(409, 'Tin tuyển dụng không ở trạng thái đang hoạt động để gợi ý ứng viên.');
+    }
+
+    const config = await MatchingService.requireActiveConfig();
+    const thresholds = toThresholds(config);
+    const { scoreMin, scoreMax } = toScoreRange(values.level, thresholds);
+
+    const { rows, count } = await MatchingResultRepository.listSuggestedCandidates(values.jobId, {
+      configId: config.id,
+      scoreMin,
+      scoreMax,
+      page: values.page,
+      pageSize: values.pageSize,
+    });
+
+    const students = (await CandidateRepository.listWithRelationsByIds(
+      rows.map((row) => row.studentId),
+    )) as CandidateUser[];
+    const studentById = new Map(students.map((student) => [student.id, student]));
+
+    const items: MatchingCandidateSuggestionDto[] = [];
+    for (const row of rows) {
+      const student = studentById.get(row.studentId);
+      if (!student) continue;
+      const score = toNumber(row.totalScore);
+      items.push({
+        candidate: toCandidateListItemDto(student),
+        score,
+        level: classifyMatch(score, thresholds),
+        explanation: (row.explanation as MatchingExplanationDto | null) ?? null,
+      });
+    }
+
+    return {
+      items,
+      page: values.page,
+      pageSize: values.pageSize,
+      total: count,
+      totalPages: Math.max(1, Math.ceil(count / values.pageSize)),
     };
   }
 }

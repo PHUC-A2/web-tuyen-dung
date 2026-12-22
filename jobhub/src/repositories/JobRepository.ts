@@ -122,6 +122,12 @@ export class JobRepository {
     return Job.findOne({ where: { slug }, include: DETAIL_INCLUDE });
   }
 
+  /** Nạp danh sách tin theo tập id kèm quan hệ cho Job Card (giữ đúng thứ hạng đã xếp). */
+  static listWithRelationsByIds(ids: number[]): Promise<Job[]> {
+    if (ids.length === 0) return Promise.resolve([]);
+    return Job.findAll({ where: { id: { [Op.in]: ids } }, include: LIST_INCLUDE });
+  }
+
   /** Tìm tin theo id trong phạm vi doanh nghiệp sở hữu (BR03). */
   static findOwnedById(id: number, companyId: number): Promise<Job | null> {
     return Job.findOne({ where: { id, companyId }, include: DETAIL_INCLUDE });

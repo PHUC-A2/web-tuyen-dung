@@ -36,7 +36,7 @@ type EducationRow = StudentEducation & { university?: University | null; major?:
 type ProjectRow = StudentProject & { skills?: Skill[] };
 
 /** Người dùng kèm quan hệ hồ sơ dùng để dựng DTO ứng viên. */
-type CandidateUser = User & {
+export type CandidateUser = User & {
   studentProfile?: StudentProfile | null;
   educations?: EducationRow[];
   studentSkills?: SkillRow[];
@@ -78,7 +78,8 @@ function toCurrentEducationDto(education: EducationRow | null): CandidateCurrent
   };
 }
 
-function toListItemDto(user: CandidateUser): CandidateListItemDto {
+/** Dựng Candidate Card rút gọn — dùng chung cho T10.1 và gợi ý ứng viên (T13). */
+export function toCandidateListItemDto(user: CandidateUser): CandidateListItemDto {
   const profile = user.studentProfile ?? null;
   const skills = (user.studentSkills ?? [])
     .filter((item) => item.skill)
@@ -224,7 +225,7 @@ export class CandidateService {
       .filter((item): item is CandidateUser => item !== undefined);
 
     return {
-      items: ordered.map(toListItemDto),
+      items: ordered.map(toCandidateListItemDto),
       page: query.page,
       pageSize: query.pageSize,
       total: count,

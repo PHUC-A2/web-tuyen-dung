@@ -22,7 +22,13 @@ import {
 } from '@/types/enums';
 import type { CandidateListQuery } from '@/types/candidate';
 import type { JobListQuery } from '@/types/job';
-import { MATCHING_RECALCULATE_SCOPES, type MatchingRecalculateScope } from '@/types/matching';
+import {
+  MATCHING_LEVELS,
+  MATCHING_RECALCULATE_SCOPES,
+  type MatchingLevel,
+  type MatchingRecalculateScope,
+  type MatchingSuggestionQuery,
+} from '@/types/matching';
 import {
   RESUME_TEMPLATES,
   type ResumeContentDto,
@@ -1360,4 +1366,37 @@ export function validateMatchingRecalculateInput(
 
 export function hasErrors(errors: FieldErrors): boolean {
   return Object.keys(errors).length > 0;
+}
+
+/* -------------------------------------------------------------------------- */
+/* T12/T13 — Bộ lọc danh sách gợi ý (gợi ý việc làm / gợi ý ứng viên)         */
+/* -------------------------------------------------------------------------- */
+
+/** Bộ lọc danh sách gợi ý: bỏ qua giá trị không hợp lệ (truy vấn chỉ đọc). */
+export function validateMatchingSuggestionQuery(searchParams: URLSearchParams): MatchingSuggestionQuery {
+  const query: MatchingSuggestionQuery = { page: 1, pageSize: 9 };
+
+  const level = asString(searchParams.get('level')).toUpperCase();
+  if (MATCHING_LEVELS.includes(level as MatchingLevel)) query.level = level as MatchingLevel;
+
+  const page = asOptionalNumber(searchParams.get('page'));
+  if (page !== null && Number.isInteger(page) && page > 0) query.page = page;
+
+  const pageSize = asOptionalNumber(searchParams.get('pageSize'));
+  if (pageSize !== null && Number.isInteger(pageSize) && pageSize > 0) {
+    query.pageSize = Math.min(pageSize, 50);
+  }
+
+  return query;
+}
+
+/** Bộ lọc danh sách ứng viên gợi ý: kèm `jobId` bắt buộc (kiểm tra ở tầng Service). */
+export interface MatchingCandidateSuggestionValues extends MatchingSuggestionQuery {
+  jobId: number | null;
+}
+
+export function validateMatchingCandidateSuggestionQuery(
+  searchParams: URLSearchParams,
+): MatchingCandidateSuggestionValues {
+  return { ...validateMatchingSuggestionQuery(searchParams), jobId: asRequiredId(searchParams.get('jobId')) };
 }

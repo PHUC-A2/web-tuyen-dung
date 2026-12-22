@@ -80,7 +80,7 @@ export const DASHBOARD_NAV: SidebarNavGroup[] = [
   {
     title: 'Việc làm',
     items: [
-      { key: 'matches', label: 'Việc làm phù hợp', href: '/dashboard/matches', icon: Sparkles },
+      { key: 'matches', label: 'Việc làm phù hợp', href: '/matching', icon: Sparkles },
       { key: 'saved', label: 'Việc làm đã lưu', href: '/dashboard/saved', icon: Briefcase },
       { key: 'applications', label: 'Đơn ứng tuyển', href: '/dashboard/applications', icon: Inbox },
       { key: 'invitations', label: 'Lời mời', href: '/dashboard/invitations', icon: Bell },
@@ -106,6 +106,7 @@ export const EMPLOYER_NAV: SidebarNavGroup[] = [
     items: [
       { key: 'jobs', label: 'Tin tuyển dụng', href: '/company/jobs', icon: Briefcase },
       { key: 'candidates', label: 'Ứng viên', href: '/company/candidates', icon: Users },
+      { key: 'matching', label: 'Gợi ý ứng viên', href: '/company/matching', icon: Sparkles },
     ],
   },
 ];

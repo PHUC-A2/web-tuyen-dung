@@ -1,7 +1,8 @@
+import { Op, literal, type WhereOptions } from 'sequelize';
 import { MatchingResult } from '@/models';
 
 /**
- * Repository cho bảng `matching_results` (T11.2).
+ * Repository cho bảng `matching_results` (T11.2 — tính & lưu điểm; T12/T13 — đọc danh sách gợi ý).
  * Ràng buộc UNIQUE `(student_id, job_id, config_id)` ⇒ dùng `upsert` để chống trùng bản ghi.
  */
 
@@ -23,6 +24,38 @@ export interface UpsertMatchingResultInput {
 /** Chuyển điểm số sang chuỗi để khớp kiểu DECIMAL(5,2) của Sequelize. */
 function toScore(value: number): string {
   return value.toFixed(2);
+}
+
+/** Ngày hôm nay theo giờ địa phương (YYYY-MM-DD) để lọc tin còn hạn (BR04). */
+function todayIsoDate(): string {
+  const now = new Date();
+  const month = String(now.getMonth() + 1).padStart(2, '0');
+  const day = String(now.getDate()).padStart(2, '0');
+  return `${now.getFullYear()}-${month}-${day}`;
+}
+
+/** Bọc giá trị thành chuỗi literal SQL an toàn (escape `'` và `\`). */
+function sqlEscape(value: string): string {
+  return `'${value.replace(/\\/g, '\\\\').replace(/'/g, "''")}'`;
+}
+
+/** Bộ lọc & phân trang danh sách gợi ý (T12/T13) — chỉ đọc kết quả đã tính. */
+export interface SuggestedResultQuery {
+  configId: number;
+  /** Cận dưới (`>=`) của điểm phù hợp; bỏ trống nếu không lọc theo mức. */
+  scoreMin?: number;
+  /** Cận trên (`<`) của điểm phù hợp; bỏ trống nếu không lọc theo mức. */
+  scoreMax?: number;
+  page: number;
+  pageSize: number;
+}
+
+/** Điều kiện chung: đúng phiên bản cấu hình và khoảng điểm theo mức phù hợp. */
+function toScoreConditions(query: SuggestedResultQuery): WhereOptions[] {
+  const conditions: WhereOptions[] = [{ configId: query.configId }];
+  if (query.scoreMin !== undefined) conditions.push({ totalScore: { [Op.gte]: query.scoreMin } });
+  if (query.scoreMax !== undefined) conditions.push({ totalScore: { [Op.lt]: query.scoreMax } });
+  return conditions;
 }
 
 export class MatchingResultRepository {
@@ -66,6 +99,62 @@ export class MatchingResultRepository {
 
   static listByStudent(studentId: number, configId: number): Promise<MatchingResult[]> {
     return MatchingResult.findAll({ where: { studentId, configId } });
+  }
+
+  /**
+   * T12 — kết quả của một sinh viên với các tin đang hoạt động (PUBLISHED còn hạn — BR04),
+   * xếp theo điểm giảm dần kèm phân trang & lọc theo mức phù hợp.
+   */
+  static listSuggestedJobs(
+    studentId: number,
+    query: SuggestedResultQuery,
+  ): Promise<{ rows: MatchingResult[]; count: number }> {
+    const conditions = toScoreConditions(query);
+    conditions.push({ studentId });
+    // BR04 — chỉ giữ kết quả gắn với tin đang hiển thị và còn hạn ứng tuyển.
+    conditions.push(
+      literal(
+        `EXISTS (SELECT 1 FROM jobs j WHERE j.id = \`MatchingResult\`.\`job_id\` AND j.status = 'PUBLISHED' AND j.deadline >= ${sqlEscape(todayIsoDate())})`,
+      ),
+    );
+
+    return MatchingResult.findAndCountAll({
+      where: { [Op.and]: conditions },
+      order: [
+        ['totalScore', 'DESC'],
+        ['id', 'ASC'],
+      ],
+      limit: query.pageSize,
+      offset: (query.page - 1) * query.pageSize,
+    });
+  }
+
+  /**
+   * T13 — kết quả của một tin với sinh viên đang hoạt động có hồ sơ trong phạm vi cho phép
+   * hiển thị (BR09), xếp theo điểm giảm dần kèm phân trang & lọc theo mức phù hợp.
+   */
+  static listSuggestedCandidates(
+    jobId: number,
+    query: SuggestedResultQuery,
+  ): Promise<{ rows: MatchingResult[]; count: number }> {
+    const conditions = toScoreConditions(query);
+    conditions.push({ jobId });
+    // BR09 — chỉ hồ sơ PUBLIC/EMPLOYERS của sinh viên đang hoạt động.
+    conditions.push(
+      literal(
+        `EXISTS (SELECT 1 FROM student_profiles sp JOIN users u ON u.id = sp.user_id WHERE sp.user_id = \`MatchingResult\`.\`student_id\` AND sp.profile_visibility IN ('PUBLIC','EMPLOYERS') AND u.status = 'ACTIVE' AND u.role = 'STUDENT')`,
+      ),
+    );
+
+    return MatchingResult.findAndCountAll({
+      where: { [Op.and]: conditions },
+      order: [
+        ['totalScore', 'DESC'],
+        ['id', 'ASC'],
+      ],
+      limit: query.pageSize,
+      offset: (query.page - 1) * query.pageSize,
+    });
   }
 
   /** Xóa kết quả cũ theo cặp khi tin/hồ sơ không còn hợp lệ (vd. tin bị đóng). */

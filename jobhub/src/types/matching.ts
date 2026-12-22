@@ -1,7 +1,10 @@
 /**
- * DTO & interface cho lõi Matching (T11 — UC11/UC12 phần lõi).
+ * DTO & interface cho lõi Matching (T11 — UC11/UC12 phần lõi) và gợi ý (T12/T13).
  * Điểm Matching là mức tương đồng theo tiêu chí, KHÔNG phải xác suất trúng tuyển.
  */
+
+import type { CandidateListItemDto } from './candidate';
+import type { JobListItemDto } from './job';
 
 /** Sáu tiêu chí Matching theo tài liệu (BR07 — tính theo từng cặp sinh viên – tin). */
 export const MATCHING_CRITERIA = [
@@ -42,7 +45,8 @@ export interface MatchingConfigDto {
 }
 
 /** Mức phù hợp suy ra từ ngưỡng: rất phù hợp → chưa phù hợp. */
-export type MatchingLevel = 'VERY_HIGH' | 'GOOD' | 'FAIR' | 'LOW';
+export const MATCHING_LEVELS = ['VERY_HIGH', 'GOOD', 'FAIR', 'LOW'] as const;
+export type MatchingLevel = (typeof MATCHING_LEVELS)[number];
 
 /** Chi tiết một tiêu chí: điểm 0–100 kèm lý do; kỹ năng có thêm matched/missing (BR08). */
 export interface MatchingCriteriaDetailDto {
@@ -102,4 +106,51 @@ export interface MatchingRecalculateResultDto {
   created: number;
   updated: number;
   durationMs: number;
+}
+
+/* -------------------------------------------------------------------------- */
+/* T12/T13 — Gợi ý việc làm cho sinh viên & gợi ý ứng viên cho nhà tuyển dụng */
+/* -------------------------------------------------------------------------- */
+
+/** Bộ lọc & phân trang dùng chung cho danh sách gợi ý (lọc theo mức phù hợp). */
+export interface MatchingSuggestionQuery {
+  level?: MatchingLevel;
+  page: number;
+  pageSize: number;
+}
+
+/** Một gợi ý việc làm cho sinh viên: Job Card kèm điểm & lý do phù hợp (T12.2). */
+export interface MatchingJobSuggestionDto {
+  job: JobListItemDto;
+  /** Điểm Matching 0–100 (xếp hạng giảm dần). */
+  score: number;
+  level: MatchingLevel;
+  explanation: MatchingExplanationDto | null;
+}
+
+/** Kết quả phân trang danh sách việc làm gợi ý (GET /api/matching/jobs). */
+export interface MatchingJobSuggestionListDto {
+  items: MatchingJobSuggestionDto[];
+  page: number;
+  pageSize: number;
+  total: number;
+  totalPages: number;
+}
+
+/** Một gợi ý ứng viên cho tin tuyển dụng: Ứng viên kèm điểm & lý do phù hợp (T13.2). */
+export interface MatchingCandidateSuggestionDto {
+  candidate: CandidateListItemDto;
+  /** Điểm Matching 0–100 (xếp hạng giảm dần). */
+  score: number;
+  level: MatchingLevel;
+  explanation: MatchingExplanationDto | null;
+}
+
+/** Kết quả phân trang danh sách ứng viên gợi ý (GET /api/matching/candidates). */
+export interface MatchingCandidateSuggestionListDto {
+  items: MatchingCandidateSuggestionDto[];
+  page: number;
+  pageSize: number;
+  total: number;
+  totalPages: number;
 }

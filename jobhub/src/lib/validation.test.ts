@@ -4,6 +4,8 @@ import {
   isValidUrl,
   validateEducationInput,
   validateExperienceInput,
+  validateMatchingCandidateSuggestionQuery,
+  validateMatchingSuggestionQuery,
   validateProfileInput,
   validateProjectInput,
   validateStudentSkillInput,
@@ -241,5 +243,39 @@ describe('isValidUrl', () => {
     expect(isValidUrl('ftp://example.com')).toBe(false);
     expect(isValidUrl('/uploads/a.png')).toBe(false);
     expect(isValidUrl('/uploads/a.png', true)).toBe(true);
+  });
+});
+
+describe('T12/T13 — validateMatchingSuggestionQuery / validateMatchingCandidateSuggestionQuery', () => {
+  it('mặc định page=1, pageSize=9 khi truy vấn rỗng', () => {
+    expect(validateMatchingSuggestionQuery(new URLSearchParams())).toEqual({ page: 1, pageSize: 9 });
+  });
+
+  it('nhận mức phù hợp hợp lệ (không phân biệt hoa/thường) kèm phân trang', () => {
+    expect(validateMatchingSuggestionQuery(new URLSearchParams('level=good&page=3&pageSize=6'))).toEqual({
+      level: 'GOOD',
+      page: 3,
+      pageSize: 6,
+    });
+  });
+
+  it('bỏ qua mức phù hợp và số trang không hợp lệ', () => {
+    expect(
+      validateMatchingSuggestionQuery(new URLSearchParams('level=UNKNOWN&page=0&pageSize=abc')),
+    ).toEqual({ page: 1, pageSize: 9 });
+  });
+
+  it('giới hạn pageSize tối đa 50', () => {
+    expect(validateMatchingSuggestionQuery(new URLSearchParams('pageSize=999')).pageSize).toBe(50);
+  });
+
+  it('validateMatchingCandidateSuggestionQuery kèm jobId (null khi thiếu)', () => {
+    expect(validateMatchingCandidateSuggestionQuery(new URLSearchParams('jobId=7&level=FAIR'))).toEqual({
+      jobId: 7,
+      level: 'FAIR',
+      page: 1,
+      pageSize: 9,
+    });
+    expect(validateMatchingCandidateSuggestionQuery(new URLSearchParams()).jobId).toBeNull();
   });
 });
