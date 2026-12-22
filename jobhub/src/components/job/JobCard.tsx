@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { motion } from 'framer-motion';
 import { BadgeCheck, CalendarClock, Building2, MapPin } from 'lucide-react';
-import { Badge, Card } from '@/components/ui';
+import { Badge, Card, CompanyLogo } from '@/components/ui';
 import { fadeInUp, hoverLift } from '@/lib/motion';
 import {
   JOB_EMPLOYMENT_TYPE_LABELS,
@@ -31,18 +31,21 @@ export function JobCard({ job, index = 0 }: { job: JobListItemDto; index?: numbe
     >
       <Link href={`/jobs/${job.slug}`} className="block h-full focus:outline-none">
         <Card variant="interactive" className="flex h-full flex-col gap-4">
-          <div className="flex items-start justify-between gap-3">
-            <div className="flex flex-col gap-1">
-              <h3 className="text-h4 font-semibold text-text-primary">{job.title}</h3>
+          <div className="flex items-start gap-3">
+            <CompanyLogo src={job.companyLogoUrl} name={job.companyName} size="lg" />
+            <div className="flex min-w-0 flex-1 flex-col gap-1">
+              <div className="flex items-start justify-between gap-3">
+                <h3 className="text-h4 font-semibold text-text-primary">{job.title}</h3>
+                <Badge variant="primary">{JOB_EMPLOYMENT_TYPE_LABELS[job.employmentType]}</Badge>
+              </div>
               <p className="inline-flex items-center gap-1.5 text-body-sm text-text-secondary">
-                <Building2 className="h-4 w-4 text-text-muted" aria-hidden="true" />
-                {job.companyName}
+                <Building2 className="h-4 w-4 shrink-0 text-text-muted" aria-hidden="true" />
+                <span className="truncate">{job.companyName}</span>
                 {job.companyVerificationStatus === 'VERIFIED' ? (
-                  <BadgeCheck className="h-4 w-4 text-success" aria-label="Doanh nghiệp đã xác minh" />
+                  <BadgeCheck className="h-4 w-4 shrink-0 text-success" aria-label="Doanh nghiệp đã xác minh" />
                 ) : null}
               </p>
             </div>
-            <Badge variant="primary">{JOB_EMPLOYMENT_TYPE_LABELS[job.employmentType]}</Badge>
           </div>
 
           <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-body-sm text-text-tertiary">

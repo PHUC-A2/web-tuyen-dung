@@ -3,7 +3,7 @@
 import { useRouter } from 'next/navigation';
 import { motion } from 'framer-motion';
 import { BadgeCheck, Building2, CalendarClock, MapPin } from 'lucide-react';
-import { Badge, Button, Card } from '@/components/ui';
+import { Badge, Button, Card, CompanyLogo } from '@/components/ui';
 import { fadeInUp, hoverLift } from '@/lib/motion';
 import {
   JOB_EMPLOYMENT_TYPE_LABELS,
@@ -44,18 +44,21 @@ export function MatchingJobCard({
       className="h-full"
     >
       <Card variant={isHighlighted ? 'highlighted' : 'interactive'} className="flex h-full flex-col gap-4">
-        <div className="flex items-start justify-between gap-3">
-          <div className="flex min-w-0 flex-col gap-1">
-            <h3 className="text-h4 font-semibold text-text-primary">{job.title}</h3>
+        <div className="flex items-start gap-3">
+          <CompanyLogo src={job.companyLogoUrl} name={job.companyName} size="lg" />
+          <div className="flex min-w-0 flex-1 flex-col gap-1">
+            <div className="flex items-start justify-between gap-3">
+              <h3 className="text-h4 font-semibold text-text-primary">{job.title}</h3>
+              <MatchScoreBadge score={suggestion.score} level={suggestion.level} />
+            </div>
             <p className="inline-flex items-center gap-1.5 text-body-sm text-text-secondary">
-              <Building2 className="h-4 w-4 text-text-muted" aria-hidden="true" />
-              {job.companyName}
+              <Building2 className="h-4 w-4 shrink-0 text-text-muted" aria-hidden="true" />
+              <span className="truncate">{job.companyName}</span>
               {job.companyVerificationStatus === 'VERIFIED' ? (
-                <BadgeCheck className="h-4 w-4 text-success" aria-label="Doanh nghiệp đã xác minh" />
+                <BadgeCheck className="h-4 w-4 shrink-0 text-success" aria-label="Doanh nghiệp đã xác minh" />
               ) : null}
             </p>
           </div>
-          <MatchScoreBadge score={suggestion.score} level={suggestion.level} />
         </div>
 
         <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-body-sm text-text-tertiary">

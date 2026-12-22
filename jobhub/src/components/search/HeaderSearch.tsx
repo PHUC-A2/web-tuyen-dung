@@ -120,9 +120,11 @@ export function HeaderSearch({ variant = 'inline' }: { variant?: 'inline' | 'blo
             if (event.key === 'Escape') setFocused(false);
           }}
           className={cn(
-            'h-full w-full rounded-full bg-transparent pl-10 pr-10 text-body text-text-primary',
+            // `appearance-none` gỡ kiểu dựng sẵn của trình duyệt cho input[type=search]
+            // để không còn viền vuông lộ ra bên trong khung bo tròn.
+            'h-full w-full appearance-none rounded-full border-0 bg-transparent pl-10 pr-10 text-body text-text-primary',
             'placeholder:text-text-muted focus:outline-none',
-            '[&::-webkit-search-cancel-button]:hidden',
+            '[&::-webkit-search-cancel-button]:hidden [&::-webkit-search-decoration]:appearance-none',
           )}
         />
         {isSuggesting ? (

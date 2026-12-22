@@ -20,6 +20,7 @@ export {
   type StatisticCardProps,
 } from './Card';
 export { Checkbox, type CheckboxProps } from './Checkbox';
+export { CompanyLogo, type CompanyLogoProps, type CompanyLogoSize } from './CompanyLogo';
 export { Drawer, type DrawerProps, type DrawerSide, type DrawerSize } from './Drawer';
 export { Dropdown, type DropdownAlign, type DropdownItem, type DropdownProps } from './Dropdown';
 export { EmptyState, type EmptyStateProps } from './EmptyState';

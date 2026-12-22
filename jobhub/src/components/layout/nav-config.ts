@@ -91,7 +91,7 @@ export const DASHBOARD_NAV: SidebarNavGroup[] = [
 export const EMPLOYER_NAV: SidebarNavGroup[] = [
   {
     title: 'Tổng quan',
-    items: [{ key: 'overview', label: 'Bảng điều khiển', href: '/dashboard', icon: LayoutDashboard }],
+    items: [{ key: 'overview', label: 'Bảng điều khiển', href: '/company', icon: LayoutDashboard }],
   },
   {
     title: 'Doanh nghiệp',

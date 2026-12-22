@@ -1,8 +1,13 @@
 import type { UserRole } from '@/types/enums';
 
-/** Điểm đến sau khi đăng nhập, tách biệt khu vực Client (`/dashboard`) và Quản trị (`/admin`). */
+/**
+ * Điểm đến sau khi đăng nhập, tách biệt theo khu vực của từng vai trò:
+ * Quản trị (`/admin`), Nhà tuyển dụng (`/company`) và Sinh viên (`/dashboard`).
+ */
 export function dashboardPathForRole(role: UserRole): string {
-  return role === 'ADMIN' ? '/admin' : '/dashboard';
+  if (role === 'ADMIN') return '/admin';
+  if (role === 'EMPLOYER') return '/company';
+  return '/dashboard';
 }
 
 export const ROLE_LABELS: Record<UserRole, string> = {

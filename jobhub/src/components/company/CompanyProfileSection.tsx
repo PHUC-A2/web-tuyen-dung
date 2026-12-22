@@ -2,8 +2,8 @@
 
 import { useRef, useState, type ChangeEvent, type FormEvent } from 'react';
 import { motion } from 'framer-motion';
-import { Building, Globe, Mail, MapPin, Phone, Save, ShieldCheck, Upload } from 'lucide-react';
-import { Badge, Button, Card, Input, Select, StatusBadge, Textarea, useToast } from '@/components/ui';
+import { Building, Globe, Mail, MapPin, Phone, Save, ShieldCheck } from 'lucide-react';
+import { Badge, Button, Card, CompanyLogo, Input, Select, StatusBadge, Textarea, useToast } from '@/components/ui';
 import { ApiRequestError, apiRequest, type ApiFieldErrors } from '@/lib/api-client';
 import { DURATION, EASE_OUT } from '@/lib/motion';
 import { slugify } from '@/lib/validation';
@@ -179,7 +179,7 @@ export function CompanyProfileSection({
         <Card className="flex flex-col gap-4">
           <h2 className="text-h4 font-semibold text-text-primary">Logo doanh nghiệp</h2>
           <div className="flex flex-col gap-4 sm:flex-row sm:items-center">
-            <LogoBox src={logoPreview} name={name} />
+            <CompanyLogo src={logoPreview} name={name} size="xl" />
             <div className="flex flex-col gap-2">
               <input
                 ref={fileInputRef}
@@ -220,7 +220,7 @@ function CompanyCard({ company, logoPreview }: { company: CompanyDto | null; log
   return (
     <motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: DURATION.page, ease: EASE_OUT }}>
       <Card className="flex flex-col gap-4 sm:flex-row sm:items-start">
-        <LogoBox src={logoPreview} name={company.name} />
+        <CompanyLogo src={logoPreview} name={company.name} size="xl" />
         <div className="flex flex-1 flex-col gap-3">
           <div className="flex flex-wrap items-center gap-3">
             <h2 className="text-h3 font-semibold text-text-primary">{company.name}</h2>
@@ -271,19 +271,5 @@ function CompanyCard({ company, logoPreview }: { company: CompanyDto | null; log
         </div>
       </Card>
     </motion.div>
-  );
-}
-
-/** Khung logo giữ đúng tỷ lệ ảnh (`object-contain`) và có biểu tượng thay thế khi chưa có. */
-function LogoBox({ src, name }: { src: string | null; name: string }) {
-  return (
-    <div className="flex h-20 w-20 shrink-0 items-center justify-center overflow-hidden rounded-md border border-border bg-surface-secondary">
-      {src ? (
-        // eslint-disable-next-line @next/next/no-img-element
-        <img src={src} alt={`Logo ${name || 'doanh nghiệp'}`} className="h-full w-full object-contain p-1" />
-      ) : (
-        <Upload className="h-6 w-6 text-text-muted" aria-hidden="true" />
-      )}
-    </div>
   );
 }

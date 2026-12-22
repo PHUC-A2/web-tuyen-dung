@@ -14,7 +14,7 @@ import {
   Send,
   Users,
 } from 'lucide-react';
-import { Badge, Breadcrumb, Button, Card, useToast } from '@/components/ui';
+import { Badge, Breadcrumb, Button, Card, CompanyLogo, useToast } from '@/components/ui';
 import { useAuth } from '@/components/shared';
 import { ApplyApplicationModal } from '@/components/application/ApplyApplicationModal';
 import { fadeInUp } from '@/lib/motion';
@@ -174,18 +174,7 @@ export function JobDetailSection({ job }: { job: JobDto }) {
         <aside className="flex flex-col gap-4 lg:sticky lg:top-24">
           <Card className="flex flex-col gap-3">
             <div className="flex items-center gap-3">
-              <div className="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-md border border-border bg-surface-secondary">
-                {job.company?.logoUrl ? (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img
-                    src={job.company.logoUrl}
-                    alt={`Logo ${job.company.name}`}
-                    className="h-full w-full object-contain p-1"
-                  />
-                ) : (
-                  <Building2 className="h-6 w-6 text-text-muted" aria-hidden="true" />
-                )}
-              </div>
+              <CompanyLogo src={job.company?.logoUrl} name={job.company?.name} size="md" />
               <div className="flex flex-col gap-1">
                 <span className="text-body font-semibold text-text-primary">
                   {job.company?.name ?? 'Doanh nghiệp'}
