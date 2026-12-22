@@ -25,6 +25,7 @@ export { Dropdown, type DropdownAlign, type DropdownItem, type DropdownProps } f
 export { EmptyState, type EmptyStateProps } from './EmptyState';
 export { Input, type InputProps } from './Input';
 export { Modal, type ModalProps, type ModalSize } from './Modal';
+export { PasswordInput, type PasswordInputProps } from './PasswordInput';
 export { Pagination, type PaginationProps } from './Pagination';
 export { Radio, type RadioProps } from './Radio';
 export { SearchInput, type SearchInputProps } from './SearchInput';

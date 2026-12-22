@@ -4,7 +4,8 @@ import { useState, type ReactNode } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
 import { motion } from 'framer-motion';
 import { LogOut, Menu, SlidersHorizontal, User } from 'lucide-react';
-import { Avatar, Drawer, Dropdown } from '@/components/ui';
+import { Avatar, Drawer, Dropdown, useToast } from '@/components/ui';
+import { useAuth } from '@/components/shared';
 import { Sidebar, SidebarNav } from './Sidebar';
 import { ADMIN_NAV, DASHBOARD_NAV, resolveActiveKey, type SidebarNavGroup } from './nav-config';
 import { pageTransition } from '@/lib/motion';
@@ -32,6 +33,8 @@ export interface DashboardShellProps {
 export function DashboardShell({ variant, title, userName = 'Người dùng', breadcrumb, children }: DashboardShellProps) {
   const pathname = usePathname();
   const router = useRouter();
+  const toast = useToast();
+  const { logout } = useAuth();
   const [collapsed, setCollapsed] = useState(false);
   // Lưu đường dẫn tại thời điểm mở drawer; tự đóng khi điều hướng sang trang khác.
   const [openPath, setOpenPath] = useState<string | null>(null);
@@ -41,6 +44,12 @@ export function DashboardShell({ variant, title, userName = 'Người dùng', br
   const mobileOpen = openPath === pathname;
   const openMobile = () => setOpenPath(pathname);
   const closeMobile = () => setOpenPath(null);
+
+  async function handleLogout() {
+    await logout();
+    toast.success('Đã đăng xuất', 'Hẹn gặp lại bạn lần sau!');
+    router.push('/login');
+  }
 
   return (
     <div className="flex min-h-screen bg-background">
@@ -99,7 +108,7 @@ export function DashboardShell({ variant, title, userName = 'Người dùng', br
                   label: 'Đăng xuất',
                   danger: true,
                   icon: <LogOut className="h-4 w-4" aria-hidden="true" />,
-                  onClick: () => router.push('/login'),
+                  onClick: handleLogout,
                 },
               ]}
             />

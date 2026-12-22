@@ -24,11 +24,28 @@ function readNumber(name: string, fallback: number): number {
 }
 
 const nodeEnv = process.env.NODE_ENV ?? 'development';
+const isProduction = nodeEnv === 'production';
+
+/**
+ * Khoá bí mật (JWT secret): bắt buộc phải khai báo ở production,
+ * ở môi trường phát triển dùng giá trị mặc định để tiện chạy cục bộ.
+ */
+function readSecret(name: string, developmentFallback: string): string {
+  const value = process.env[name];
+  if (value === undefined || value === '') {
+    if (isProduction) {
+      throw new Error(`Thiếu biến môi trường bắt buộc ở production: ${name}`);
+    }
+    return developmentFallback;
+  }
+  return value;
+}
 
 export const env = {
   nodeEnv,
   isDevelopment: nodeEnv === 'development',
-  isProduction: nodeEnv === 'production',
+  isProduction,
+  appUrl: process.env.APP_URL ?? 'http://localhost:3000',
   db: {
     host: readString('DB_HOST', 'localhost'),
     port: readNumber('DB_PORT', 3306),
@@ -41,5 +58,25 @@ export const env = {
     port: readNumber('SMTP_PORT', 587),
     user: process.env.SMTP_USER ?? '',
     password: process.env.SMTP_PASSWORD ?? '',
+  },
+  auth: {
+    accessTokenSecret: readSecret('JWT_ACCESS_SECRET', 'dev-access-token-secret-change-me'),
+    refreshTokenSecret: readSecret('JWT_REFRESH_SECRET', 'dev-refresh-token-secret-change-me'),
+    issuer: 'jobhub',
+    audience: 'jobhub-client',
+    /** Access Token sống ngắn (10–15 phút). */
+    accessTokenTtlMinutes: readNumber('ACCESS_TOKEN_TTL_MINUTES', 15),
+    /** Refresh Token sống dài (7–30 ngày). */
+    refreshTokenTtlDays: readNumber('REFRESH_TOKEN_TTL_DAYS', 30),
+  },
+  otp: {
+    /** Thời hạn hiệu lực của OTP (phút). */
+    ttlMinutes: readNumber('OTP_TTL_MINUTES', 10),
+    /** Số lần nhập sai tối đa trước khi OTP bị vô hiệu hóa. */
+    maxAttempts: readNumber('OTP_MAX_ATTEMPTS', 5),
+    /** Số lần gửi lại tối đa cho mỗi OTP. */
+    maxResend: readNumber('OTP_MAX_RESEND', 3),
+    /** Thời gian chờ tối thiểu giữa hai lần gửi lại (giây). */
+    resendCooldownSeconds: readNumber('OTP_RESEND_COOLDOWN_SECONDS', 60),
   },
 } as const;

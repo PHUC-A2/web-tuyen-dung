@@ -6,6 +6,7 @@
  * Có thể cấu hình qua biến môi trường SEED_ADMIN_EMAIL / SEED_ADMIN_PASSWORD.
  */
 
+// eslint-disable-next-line @typescript-eslint/no-require-imports -- sequelize-cli nạp seeder theo CommonJS
 const bcrypt = require('bcryptjs');
 
 const ADMIN_EMAIL = process.env.SEED_ADMIN_EMAIL || 'admin@jobhub.vn';

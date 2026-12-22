@@ -3,8 +3,10 @@
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useState } from 'react';
-import { Menu } from 'lucide-react';
-import { Button, Drawer } from '@/components/ui';
+import { LayoutDashboard, LogOut, Menu, User } from 'lucide-react';
+import { Avatar, Button, Drawer, Dropdown, useToast } from '@/components/ui';
+import { useAuth } from '@/components/shared';
+import { ROLE_LABELS, dashboardPathForRole } from '@/lib/auth-nav';
 import { BrandLogo } from './BrandLogo';
 import { cn } from '@/lib/utils';
 
@@ -35,7 +37,15 @@ const mobileNavClass =
 export function Header() {
   const pathname = usePathname();
   const router = useRouter();
+  const toast = useToast();
+  const { user, isLoading, logout } = useAuth();
   const [mobileOpen, setMobileOpen] = useState(false);
+
+  async function handleLogout() {
+    await logout();
+    toast.success('Đã đăng xuất', 'Hẹn gặp lại bạn lần sau!');
+    router.push('/login');
+  }
 
   return (
     <header className="sticky top-0 z-40 border-b border-border bg-surface">
@@ -65,12 +75,52 @@ export function Header() {
         </div>
 
         <div className="hidden items-center gap-2 lg:flex">
-          <Button variant="ghost" size="md" onClick={() => router.push('/login')}>
-            Đăng nhập
-          </Button>
-          <Button variant="primary" size="md" onClick={() => router.push('/register')}>
-            Đăng ký
-          </Button>
+          {isLoading ? (
+            <div className="h-10 w-28 animate-pulse rounded-md bg-surface-secondary" aria-hidden="true" />
+          ) : user ? (
+            <Dropdown
+              align="right"
+              trigger={
+                <span className="inline-flex items-center gap-2 rounded-md p-1 pr-3 transition-colors duration-150 ease-out hover:bg-surface-secondary">
+                  <Avatar size="sm" name={user.fullName} src={user.avatarUrl} />
+                  <span className="flex flex-col items-start leading-tight">
+                    <span className="text-body-sm font-semibold text-text-primary">{user.fullName}</span>
+                    <span className="text-caption text-text-tertiary">{ROLE_LABELS[user.role]}</span>
+                  </span>
+                </span>
+              }
+              items={[
+                {
+                  key: 'dashboard',
+                  label: 'Bảng điều khiển',
+                  icon: <LayoutDashboard className="h-4 w-4" aria-hidden="true" />,
+                  onClick: () => router.push(dashboardPathForRole(user.role)),
+                },
+                {
+                  key: 'profile',
+                  label: 'Hồ sơ cá nhân',
+                  icon: <User className="h-4 w-4" aria-hidden="true" />,
+                  onClick: () => router.push(user.role === 'ADMIN' ? '/admin' : '/dashboard/profile'),
+                },
+                {
+                  key: 'logout',
+                  label: 'Đăng xuất',
+                  danger: true,
+                  icon: <LogOut className="h-4 w-4" aria-hidden="true" />,
+                  onClick: handleLogout,
+                },
+              ]}
+            />
+          ) : (
+            <>
+              <Button variant="ghost" size="md" onClick={() => router.push('/login')}>
+                Đăng nhập
+              </Button>
+              <Button variant="primary" size="md" onClick={() => router.push('/register')}>
+                Đăng ký
+              </Button>
+            </>
+          )}
         </div>
 
         <button
@@ -106,13 +156,53 @@ export function Header() {
             );
           })}
         </nav>
-        <div className="mt-6 flex flex-col gap-2 border-t border-border-light pt-4">
-          <Button variant="secondary" size="md" fullWidth onClick={() => router.push('/login')}>
-            Đăng nhập
-          </Button>
-          <Button variant="primary" size="md" fullWidth onClick={() => router.push('/register')}>
-            Đăng ký
-          </Button>
+
+        <div className="mt-6 flex flex-col gap-3 border-t border-border-light pt-4">
+          {isLoading ? (
+            <div className="h-10 w-full animate-pulse rounded-md bg-surface-secondary" aria-hidden="true" />
+          ) : user ? (
+            <>
+              <div className="flex items-center gap-3">
+                <Avatar size="md" name={user.fullName} src={user.avatarUrl} />
+                <span className="flex flex-col leading-tight">
+                  <span className="text-body font-semibold text-text-primary">{user.fullName}</span>
+                  <span className="text-caption text-text-tertiary">{ROLE_LABELS[user.role]}</span>
+                </span>
+              </div>
+              <Button
+                variant="secondary"
+                size="md"
+                fullWidth
+                onClick={() => {
+                  setMobileOpen(false);
+                  router.push(dashboardPathForRole(user.role));
+                }}
+              >
+                Bảng điều khiển
+              </Button>
+              <Button
+                variant="danger"
+                size="md"
+                fullWidth
+                leftIcon={<LogOut className="h-4 w-4" aria-hidden="true" />}
+                onClick={async () => {
+                  setMobileOpen(false);
+                  await handleLogout();
+                }}
+              >
+                Đăng xuất
+              </Button>
+            </>
+          ) : (
+            <>
+              <Button variant="secondary" size="md" fullWidth onClick={() => router.push('/login')}>
+                Đăng nhập
+              </Button>
+              <Button variant="primary" size="md" fullWidth onClick={() => router.push('/register')}>
+                Đăng ký
+              </Button>
+            </>
+          )}
         </div>
       </Drawer>
     </header>
