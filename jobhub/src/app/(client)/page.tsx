@@ -1,19 +1,19 @@
-'use client';
+import type { Metadata } from 'next';
+import Link from 'next/link';
+import { Briefcase, Building, ChevronRight, SearchX, Sparkles, Target, Users } from 'lucide-react';
+import { Badge, Card, EmptyState, StatisticCard } from '@/components/ui';
+import { HomeCta, HomeSearch } from '@/components/home/HomeSections';
+import { JobCard } from '@/components/job/JobCard';
+import { JobService } from '@/services';
 
-import { useRouter } from 'next/navigation';
-import { motion } from 'framer-motion';
-import {
-  Briefcase,
-  Building,
-  ChevronRight,
-  MapPin,
-  Rocket,
-  Sparkles,
-  Target,
-  Users,
-} from 'lucide-react';
-import { Badge, Button, Card, SearchInput, StatisticCard } from '@/components/ui';
-import { fadeInUp } from '@/lib/motion';
+export const metadata: Metadata = {
+  title: 'JobHub — Nền tảng việc làm dành cho sinh viên',
+  description:
+    'Tìm kiếm việc làm, thực tập phù hợp với kỹ năng, ngành học và mong muốn của bạn. Kết nối sinh viên với doanh nghiệp uy tín.',
+};
+
+/** Làm mới danh sách việc làm nổi bật tối đa mỗi 60 giây (ISR). */
+export const revalidate = 60;
 
 const STATS = [
   { label: 'Việc làm đang tuyển', value: '12.500+', icon: <Briefcase className="h-6 w-6" aria-hidden="true" /> },
@@ -22,41 +22,9 @@ const STATS = [
   { label: 'Tỷ lệ kết nối thành công', value: '92%', icon: <Target className="h-6 w-6" aria-hidden="true" /> },
 ];
 
-const FEATURED_JOBS = [
-  {
-    id: 1,
-    title: 'Thực tập sinh Lập trình Frontend',
-    company: 'Công ty Cổ phần Công nghệ Vinasoft',
-    location: 'TP. Hồ Chí Minh',
-    type: 'Thực tập',
-    mode: 'Hybrid',
-    salary: '5 - 8 triệu',
-    tags: ['ReactJS', 'TypeScript', 'TailwindCSS'],
-  },
-  {
-    id: 2,
-    title: 'Nhân viên Phân tích Dữ liệu (Junior)',
-    company: 'Ngân hàng TMCP Á Châu',
-    location: 'Hà Nội',
-    type: 'Toàn thời gian',
-    mode: 'Tại văn phòng',
-    salary: '10 - 15 triệu',
-    tags: ['SQL', 'Python', 'Power BI'],
-  },
-  {
-    id: 3,
-    title: 'Content Marketing Part-time',
-    company: 'Tập đoàn Truyền thông Sao Việt',
-    location: 'Đà Nẵng',
-    type: 'Bán thời gian',
-    mode: 'Từ xa',
-    salary: '4 - 6 triệu',
-    tags: ['SEO', 'Copywriting', 'Social Media'],
-  },
-];
-
-export default function HomePage() {
-  const router = useRouter();
+/** Trang chủ (T09): Hero tìm kiếm + việc làm nổi bật lấy từ API công khai. */
+export default async function HomePage() {
+  const featured = await JobService.listPublic({ page: 1, pageSize: 6 });
 
   return (
     <div className="fade-in">
@@ -73,20 +41,7 @@ export default function HomePage() {
             Tìm kiếm việc làm, thực tập và xây dựng hồ sơ chuyên nghiệp chỉ trong vài phút. Gợi ý việc làm thông minh
             dựa trên kỹ năng, ngành học và mong muốn của bạn.
           </p>
-          <div className="w-full max-w-2xl">
-            <SearchInput
-              placeholder="Nhập vị trí, kỹ năng hoặc tên doanh nghiệp..."
-              aria-label="Tìm kiếm việc làm"
-            />
-          </div>
-          <div className="flex flex-col gap-3 sm:flex-row">
-            <Button size="lg" rightIcon={<ChevronRight className="h-4 w-4" aria-hidden="true" />}>
-              Tìm việc ngay
-            </Button>
-            <Button variant="secondary" size="lg" leftIcon={<Rocket className="h-4 w-4" aria-hidden="true" />}>
-              Đăng tin tuyển dụng
-            </Button>
-          </div>
+          <HomeSearch />
         </div>
       </section>
 
@@ -106,55 +61,30 @@ export default function HomePage() {
             <h2 className="text-h2 font-bold text-text-primary">Việc làm nổi bật</h2>
             <p className="text-body text-text-secondary">Cơ hội mới nhất từ các doanh nghiệp đang tuyển dụng.</p>
           </div>
-          <Button variant="link" rightIcon={<ChevronRight className="h-4 w-4" aria-hidden="true" />}>
+          <Link
+            href="/jobs"
+            className="inline-flex items-center gap-1 text-body-sm font-medium text-primary-700 transition-colors duration-150 ease-out hover:text-primary-800"
+          >
             Xem tất cả
-          </Button>
+            <ChevronRight className="h-4 w-4" aria-hidden="true" />
+          </Link>
         </div>
 
-        <div className="grid grid-cols-1 gap-5 md:grid-cols-2 lg:grid-cols-3">
-          {FEATURED_JOBS.map((job, index) => (
-            <motion.div
-              key={job.id}
-              variants={fadeInUp}
-              initial="hidden"
-              animate="visible"
-              transition={{ delay: index * 0.05 }}
-            >
-              <Card variant="interactive" className="flex h-full flex-col gap-4">
-                <div className="flex items-start justify-between gap-3">
-                  <div className="flex flex-col gap-1">
-                    <h3 className="text-h4 font-semibold text-text-primary">{job.title}</h3>
-                    <p className="text-body-sm text-text-secondary">{job.company}</p>
-                  </div>
-                  <Badge variant="primary">{job.type}</Badge>
-                </div>
-
-                <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-body-sm text-text-tertiary">
-                  <span className="inline-flex items-center gap-1.5">
-                    <MapPin className="h-4 w-4" aria-hidden="true" />
-                    {job.location}
-                  </span>
-                  <span>{job.mode}</span>
-                </div>
-
-                <div className="flex flex-wrap gap-2">
-                  {job.tags.map((tag) => (
-                    <Badge key={tag} variant="neutral">
-                      {tag}
-                    </Badge>
-                  ))}
-                </div>
-
-                <div className="mt-auto flex items-center justify-between border-t border-border-light pt-4">
-                  <span className="text-body font-semibold text-primary-700">{job.salary}</span>
-                  <Button variant="outline" size="sm">
-                    Xem chi tiết
-                  </Button>
-                </div>
-              </Card>
-            </motion.div>
-          ))}
-        </div>
+        {featured.items.length === 0 ? (
+          <Card padding="none">
+            <EmptyState
+              icon={<SearchX className="h-6 w-6" aria-hidden="true" />}
+              title="Chưa có tin tuyển dụng nào"
+              description="Hiện chưa có tin tuyển dụng đang mở. Vui lòng quay lại sau để khám phá cơ hội mới."
+            />
+          </Card>
+        ) : (
+          <div className="grid grid-cols-1 gap-5 md:grid-cols-2 lg:grid-cols-3">
+            {featured.items.map((job, index) => (
+              <JobCard key={job.id} job={job} index={index} />
+            ))}
+          </div>
+        )}
       </section>
 
       {/* CTA */}
@@ -164,14 +94,7 @@ export default function HomePage() {
           <p className="max-w-2xl text-body text-text-secondary">
             Đăng tin tuyển dụng miễn phí và tiếp cận hơn 85.000 sinh viên đang tìm cơ hội việc làm trên toàn quốc.
           </p>
-          <div className="flex flex-col gap-3 sm:flex-row">
-            <Button size="lg" onClick={() => router.push('/register')}>
-              Đăng ký doanh nghiệp
-            </Button>
-            <Button variant="secondary" size="lg">
-              Tìm hiểu thêm
-            </Button>
-          </div>
+          <HomeCta />
         </Card>
       </section>
     </div>

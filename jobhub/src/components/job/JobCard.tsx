@@ -1,0 +1,83 @@
+'use client';
+
+import Link from 'next/link';
+import { motion } from 'framer-motion';
+import { BadgeCheck, CalendarClock, Building2, MapPin } from 'lucide-react';
+import { Badge, Card } from '@/components/ui';
+import { fadeInUp, hoverLift } from '@/lib/motion';
+import {
+  JOB_EMPLOYMENT_TYPE_LABELS,
+  JOB_LEVEL_LABELS,
+  JOB_WORK_MODE_LABELS,
+  formatJobDate,
+  formatJobSalary,
+} from './jobLabels';
+import type { JobListItemDto } from '@/types/job';
+
+/** Job Card dùng cho danh sách việc làm & việc làm nổi bật (T09.2 / UC09). */
+export function JobCard({ job, index = 0 }: { job: JobListItemDto; index?: number }) {
+  const locationLabel = job.location || job.province || 'Toàn quốc';
+  const visibleSkills = job.skills.slice(0, 4);
+  const remainingSkills = job.skills.length - visibleSkills.length;
+
+  return (
+    <motion.div
+      variants={fadeInUp}
+      initial="hidden"
+      animate="visible"
+      {...hoverLift}
+      transition={{ ...hoverLift.transition, delay: Math.min(index * 0.04, 0.2) }}
+      className="h-full"
+    >
+      <Link href={`/jobs/${job.slug}`} className="block h-full focus:outline-none">
+        <Card variant="interactive" className="flex h-full flex-col gap-4">
+          <div className="flex items-start justify-between gap-3">
+            <div className="flex flex-col gap-1">
+              <h3 className="text-h4 font-semibold text-text-primary">{job.title}</h3>
+              <p className="inline-flex items-center gap-1.5 text-body-sm text-text-secondary">
+                <Building2 className="h-4 w-4 text-text-muted" aria-hidden="true" />
+                {job.companyName}
+                {job.companyVerificationStatus === 'VERIFIED' ? (
+                  <BadgeCheck className="h-4 w-4 text-success" aria-label="Doanh nghiệp đã xác minh" />
+                ) : null}
+              </p>
+            </div>
+            <Badge variant="primary">{JOB_EMPLOYMENT_TYPE_LABELS[job.employmentType]}</Badge>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-body-sm text-text-tertiary">
+            <span className="inline-flex items-center gap-1.5">
+              <MapPin className="h-4 w-4" aria-hidden="true" />
+              {locationLabel}
+            </span>
+            <span>{JOB_WORK_MODE_LABELS[job.workMode]}</span>
+            <span>{JOB_LEVEL_LABELS[job.jobLevel]}</span>
+          </div>
+
+          {visibleSkills.length > 0 ? (
+            <div className="flex flex-wrap gap-2">
+              {visibleSkills.map((skill) => (
+                <Badge key={skill.id} variant="neutral">
+                  {skill.name}
+                </Badge>
+              ))}
+              {remainingSkills > 0 ? <Badge variant="neutral">+{remainingSkills}</Badge> : null}
+            </div>
+          ) : null}
+
+          <div className="mt-auto flex items-end justify-between gap-3 border-t border-border-light pt-4">
+            <div className="flex flex-col gap-1">
+              <span className="text-body font-semibold text-primary-700">
+                {formatJobSalary(job.salaryMin, job.salaryMax, job.salaryCurrency, job.isSalaryNegotiable)}
+              </span>
+              <span className="inline-flex items-center gap-1.5 text-caption text-text-tertiary">
+                <CalendarClock className="h-3.5 w-3.5" aria-hidden="true" />
+                Hạn ứng tuyển: {formatJobDate(job.deadline)}
+              </span>
+            </div>
+          </div>
+        </Card>
+      </Link>
+    </motion.div>
+  );
+}

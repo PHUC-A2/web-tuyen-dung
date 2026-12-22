@@ -1,15 +1,26 @@
 import {
   EXPERIENCE_EMPLOYMENT_TYPES,
+  JOB_EMPLOYMENT_TYPES,
+  JOB_LEVELS,
+  JOB_MAJOR_RELEVANCES,
+  JOB_SKILL_REQUIREMENTS,
+  JOB_STATUSES,
   PROFILE_VISIBILITIES,
   PROFICIENCIES,
   USER_ROLES,
   WORK_MODES,
   type ExperienceEmploymentType,
+  type JobEmploymentType,
+  type JobLevel,
+  type JobMajorRelevance,
+  type JobSkillRequirement,
+  type JobStatus,
   type Proficiency,
   type ProfileVisibility,
   type UserRole,
   type WorkMode,
 } from '@/types/enums';
+import type { JobListQuery } from '@/types/job';
 import {
   RESUME_TEMPLATES,
   type ResumeContentDto,
@@ -995,6 +1006,272 @@ export function validateCompanyInput(input: Record<string, unknown>): Validation
     },
     errors,
   };
+}
+
+/* -------------------------------------------------------------------------- */
+/* Tin tuyển dụng (T08 — UC08) & truy vấn tìm kiếm (T09 — UC09)               */
+/* -------------------------------------------------------------------------- */
+
+export interface JobSkillValues {
+  skillId: number;
+  requirementType: JobSkillRequirement;
+  minProficiency: Proficiency | null;
+}
+
+export interface JobMajorValues {
+  majorId: number;
+  relevance: JobMajorRelevance;
+}
+
+export interface JobValues {
+  title: string;
+  slug: string;
+  description: string;
+  requirements: string | null;
+  benefits: string | null;
+  industryId: number;
+  employmentType: JobEmploymentType;
+  jobLevel: JobLevel;
+  workMode: WorkMode;
+  salaryMin: number | null;
+  salaryMax: number | null;
+  salaryCurrency: string;
+  isSalaryNegotiable: boolean;
+  quantity: number;
+  location: string | null;
+  province: string | null;
+  deadline: string;
+  skills: JobSkillValues[];
+  majors: JobMajorValues[];
+}
+
+/** Ngày hôm nay theo giờ địa phương (dùng để kiểm tra hạn ứng tuyển không ở quá khứ). */
+function todayIsoDate(): string {
+  const now = new Date();
+  const month = String(now.getMonth() + 1).padStart(2, '0');
+  const day = String(now.getDate()).padStart(2, '0');
+  return `${now.getFullYear()}-${month}-${day}`;
+}
+
+/**
+ * T08.1 — dữ liệu tin tuyển dụng: bắt buộc đủ trường chính, deadline hợp lệ,
+ * salary_min ≤ salary_max, chuẩn hóa danh sách kỹ năng (`job_skills`) và ngành
+ * học phù hợp (`job_majors`). slug tự sinh từ tiêu đề nếu bỏ trống.
+ */
+export function validateJobInput(input: Record<string, unknown>): ValidationResult<JobValues> {
+  const errors: FieldErrors = {};
+
+  const title = asString(input.title);
+  if (!title) {
+    errors.title = 'Vui lòng nhập tiêu đề tin tuyển dụng.';
+  } else if (title.length > 255) {
+    errors.title = 'Tiêu đề không được vượt quá 255 ký tự.';
+  }
+
+  let slug = asString(input.slug).toLowerCase();
+  if (slug) {
+    if (slug.length > 255) {
+      errors.slug = 'Định danh (slug) không được vượt quá 255 ký tự.';
+    } else if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug)) {
+      errors.slug = 'Định danh chỉ gồm chữ thường, số và dấu gạch nối.';
+    }
+  } else {
+    slug = slugify(title);
+    if (!slug) errors.slug = 'Vui lòng nhập định danh (slug) cho tin tuyển dụng.';
+  }
+
+  const description = asString(input.description);
+  if (!description) {
+    errors.description = 'Vui lòng nhập mô tả công việc.';
+  } else if (description.length > 20000) {
+    errors.description = 'Mô tả công việc không được vượt quá 20.000 ký tự.';
+  }
+
+  const requirements = asOptionalString(input.requirements, 20000, 'Yêu cầu ứng viên');
+  if (requirements.error) errors.requirements = requirements.error;
+
+  const benefits = asOptionalString(input.benefits, 20000, 'Quyền lợi');
+  if (benefits.error) errors.benefits = benefits.error;
+
+  const industryId = asRequiredId(input.industryId);
+  if (industryId === null) errors.industryId = 'Vui lòng chọn lĩnh vực hoạt động.';
+
+  const employmentTypeRaw = asString(input.employmentType).toUpperCase();
+  if (!JOB_EMPLOYMENT_TYPES.includes(employmentTypeRaw as JobEmploymentType)) {
+    errors.employmentType = 'Hình thức làm việc không hợp lệ.';
+  }
+
+  const jobLevelRaw = asString(input.jobLevel).toUpperCase();
+  if (!JOB_LEVELS.includes(jobLevelRaw as JobLevel)) {
+    errors.jobLevel = 'Cấp bậc không hợp lệ.';
+  }
+
+  const workModeRaw = asString(input.workMode).toUpperCase();
+  if (!WORK_MODES.includes(workModeRaw as WorkMode)) {
+    errors.workMode = 'Hình thức làm việc (tại chỗ/từ xa) không hợp lệ.';
+  }
+
+  const salaryMin = asOptionalNumber(input.salaryMin);
+  const salaryMax = asOptionalNumber(input.salaryMax);
+  if (salaryMin !== null && (Number.isNaN(salaryMin) || salaryMin < 0)) {
+    errors.salaryMin = 'Mức lương tối thiểu phải là số không âm.';
+  }
+  if (salaryMax !== null && (Number.isNaN(salaryMax) || salaryMax < 0)) {
+    errors.salaryMax = 'Mức lương tối đa phải là số không âm.';
+  }
+  if (
+    !errors.salaryMin &&
+    !errors.salaryMax &&
+    salaryMin !== null &&
+    salaryMax !== null &&
+    salaryMin > salaryMax
+  ) {
+    errors.salaryMax = 'Mức lương tối đa phải lớn hơn hoặc bằng mức lương tối thiểu.';
+  }
+
+  const salaryCurrency = (asString(input.salaryCurrency) || 'VND').toUpperCase();
+  if (!CURRENCY_PATTERN.test(salaryCurrency)) {
+    errors.salaryCurrency = 'Đơn vị tiền tệ phải gồm 3 ký tự (ví dụ: VND).';
+  }
+
+  const quantityRaw = asOptionalNumber(input.quantity);
+  const quantity = quantityRaw ?? 1;
+  if (!Number.isInteger(quantity) || quantity < 1 || quantity > 9999) {
+    errors.quantity = 'Số lượng tuyển phải là số nguyên từ 1 đến 9999.';
+  }
+
+  const location = asOptionalString(input.location, 500, 'Địa điểm làm việc');
+  if (location.error) errors.location = location.error;
+
+  const province = asOptionalString(input.province, 100, 'Tỉnh/Thành phố');
+  if (province.error) errors.province = province.error;
+
+  const deadline = parseDate(input.deadline);
+  if (!deadline.value) {
+    errors.deadline = deadline.valid ? 'Vui lòng nhập hạn ứng tuyển.' : 'Hạn ứng tuyển không hợp lệ.';
+  } else if (deadline.value < todayIsoDate()) {
+    errors.deadline = 'Hạn ứng tuyển không được ở quá khứ.';
+  }
+
+  // job_skills: mỗi kỹ năng chỉ xuất hiện một lần, kèm yêu cầu & trình độ tối thiểu.
+  const skills: JobSkillValues[] = [];
+  if (Array.isArray(input.skills)) {
+    for (const item of input.skills) {
+      const entry = (item && typeof item === 'object' ? item : {}) as Record<string, unknown>;
+      const skillId = asRequiredId(entry.skillId);
+      if (skillId === null) {
+        errors.skills = 'Có kỹ năng không hợp lệ trong danh sách yêu cầu.';
+        continue;
+      }
+      if (skills.some((skill) => skill.skillId === skillId)) continue;
+
+      const requirementRaw = asString(entry.requirementType).toUpperCase();
+      const proficiencyRaw = asString(entry.minProficiency).toUpperCase();
+      skills.push({
+        skillId,
+        requirementType: JOB_SKILL_REQUIREMENTS.includes(requirementRaw as JobSkillRequirement)
+          ? (requirementRaw as JobSkillRequirement)
+          : 'REQUIRED',
+        minProficiency: PROFICIENCIES.includes(proficiencyRaw as Proficiency)
+          ? (proficiencyRaw as Proficiency)
+          : null,
+      });
+    }
+  }
+
+  // job_majors: ngành học phù hợp, mỗi ngành một mức liên quan.
+  const majors: JobMajorValues[] = [];
+  if (Array.isArray(input.majors)) {
+    for (const item of input.majors) {
+      const entry = (item && typeof item === 'object' ? item : {}) as Record<string, unknown>;
+      const majorId = asRequiredId(entry.majorId);
+      if (majorId === null) {
+        errors.majors = 'Có ngành học không hợp lệ trong danh sách ngành phù hợp.';
+        continue;
+      }
+      if (majors.some((major) => major.majorId === majorId)) continue;
+
+      const relevanceRaw = asString(entry.relevance).toUpperCase();
+      majors.push({
+        majorId,
+        relevance: JOB_MAJOR_RELEVANCES.includes(relevanceRaw as JobMajorRelevance)
+          ? (relevanceRaw as JobMajorRelevance)
+          : 'RELATED',
+      });
+    }
+  }
+
+  return {
+    values: {
+      title,
+      slug,
+      description,
+      requirements: requirements.value,
+      benefits: benefits.value,
+      industryId: industryId ?? 0,
+      employmentType: (employmentTypeRaw as JobEmploymentType) || 'FULL_TIME',
+      jobLevel: (jobLevelRaw as JobLevel) || 'FRESHER',
+      workMode: (workModeRaw as WorkMode) || 'ONSITE',
+      salaryMin: salaryMin !== null && Number.isNaN(salaryMin) ? null : salaryMin,
+      salaryMax: salaryMax !== null && Number.isNaN(salaryMax) ? null : salaryMax,
+      salaryCurrency,
+      isSalaryNegotiable: input.isSalaryNegotiable === true || input.isSalaryNegotiable === 'true',
+      quantity: Number.isInteger(quantity) && quantity >= 1 && quantity <= 9999 ? quantity : 1,
+      location: location.value,
+      province: province.value,
+      deadline: deadline.value ?? '',
+      skills,
+      majors,
+    },
+    errors,
+  };
+}
+
+/** Bộ lọc danh sách tin: bỏ qua giá trị không hợp lệ thay vì báo lỗi (truy vấn chỉ đọc). */
+export function validateJobListQuery(searchParams: URLSearchParams): JobListQuery {
+  const query: JobListQuery = { page: 1, pageSize: 12 };
+
+  const keyword = asString(searchParams.get('keyword'));
+  if (keyword) query.keyword = keyword.slice(0, 150);
+
+  const industryId = asRequiredId(searchParams.get('industryId'));
+  if (industryId !== null) query.industryId = industryId;
+
+  const province = asString(searchParams.get('province'));
+  if (province) query.province = province.slice(0, 100);
+
+  const employmentType = asString(searchParams.get('employmentType')).toUpperCase();
+  if (JOB_EMPLOYMENT_TYPES.includes(employmentType as JobEmploymentType)) {
+    query.employmentType = employmentType as JobEmploymentType;
+  }
+
+  const jobLevel = asString(searchParams.get('jobLevel')).toUpperCase();
+  if (JOB_LEVELS.includes(jobLevel as JobLevel)) query.jobLevel = jobLevel as JobLevel;
+
+  const workMode = asString(searchParams.get('workMode')).toUpperCase();
+  if (WORK_MODES.includes(workMode as WorkMode)) query.workMode = workMode as WorkMode;
+
+  const status = asString(searchParams.get('status')).toUpperCase();
+  if (JOB_STATUSES.includes(status as JobStatus)) query.status = status as JobStatus;
+
+  const salaryMin = asOptionalNumber(searchParams.get('salaryMin'));
+  if (salaryMin !== null && Number.isFinite(salaryMin) && salaryMin >= 0) query.salaryMin = salaryMin;
+
+  const salaryMax = asOptionalNumber(searchParams.get('salaryMax'));
+  if (salaryMax !== null && Number.isFinite(salaryMax) && salaryMax >= 0) query.salaryMax = salaryMax;
+
+  const skillIds = asIdList(searchParams.getAll('skillIds').flatMap((value) => value.split(',')));
+  if (skillIds.length > 0) query.skillIds = skillIds.slice(0, 20);
+
+  const page = asOptionalNumber(searchParams.get('page'));
+  if (page !== null && Number.isInteger(page) && page > 0) query.page = page;
+
+  const pageSize = asOptionalNumber(searchParams.get('pageSize'));
+  if (pageSize !== null && Number.isInteger(pageSize) && pageSize > 0) {
+    query.pageSize = Math.min(pageSize, 50);
+  }
+
+  return query;
 }
 
 export function hasErrors(errors: FieldErrors): boolean {

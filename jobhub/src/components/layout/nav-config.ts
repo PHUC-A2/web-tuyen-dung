@@ -101,6 +101,10 @@ export const EMPLOYER_NAV: SidebarNavGroup[] = [
       { key: 'verification', label: 'Xác minh doanh nghiệp', href: '/company/verification', icon: BadgeCheck },
     ],
   },
+  {
+    title: 'Tuyển dụng',
+    items: [{ key: 'jobs', label: 'Tin tuyển dụng', href: '/company/jobs', icon: Briefcase }],
+  },
 ];
 
 /** Xác định mục menu đang hoạt động dựa trên đường dẫn hiện tại. */

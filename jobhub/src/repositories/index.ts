@@ -46,3 +46,13 @@ export type {
   UpdateCompanyInput,
   UpdateVerificationInput,
 } from './CompanyRepository';
+export { JobRepository } from './JobRepository';
+export type {
+  CreateJobInput,
+  UpdateJobInput,
+  UpdateJobStatusInput,
+} from './JobRepository';
+export { JobSkillRepository } from './JobSkillRepository';
+export type { JobSkillInput } from './JobSkillRepository';
+export { JobMajorRepository } from './JobMajorRepository';
+export type { JobMajorInput } from './JobMajorRepository';

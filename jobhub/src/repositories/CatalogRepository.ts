@@ -42,6 +42,15 @@ export class CatalogRepository {
     });
   }
 
+  /** Lấy các ngành học đang hoạt động theo danh sách id (T08.1 — gán `job_majors`). */
+  static listActiveMajorsByIds(ids: number[]): Promise<Major[]> {
+    if (ids.length === 0) return Promise.resolve([]);
+    return Major.findAll({
+      where: { id: ids, isActive: true },
+      attributes: ['id'],
+    });
+  }
+
   /** T07.1 — danh mục lĩnh vực hoạt động của doanh nghiệp. */
   static listIndustries(): Promise<Industry[]> {
     return Industry.findAll({
