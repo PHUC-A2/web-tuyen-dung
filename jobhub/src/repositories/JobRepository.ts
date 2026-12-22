@@ -214,6 +214,12 @@ export class JobRepository {
     return applications + invitations;
   }
 
+  /** Danh sách id tin thuộc doanh nghiệp (dùng để gom ứng tuyển/lời mời theo doanh nghiệp). */
+  static async listIdsByCompany(companyId: number): Promise<number[]> {
+    const rows = await Job.findAll({ where: { companyId }, attributes: ['id'] });
+    return rows.map((row) => row.id);
+  }
+
   /** T08.3 — danh sách tin theo doanh nghiệp sở hữu kèm lọc trạng thái & phân trang. */
   static async listManaged(
     companyId: number,

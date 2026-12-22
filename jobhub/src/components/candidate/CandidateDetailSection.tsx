@@ -1,8 +1,10 @@
 'use client';
 
+import { useState } from 'react';
 import Link from 'next/link';
 import {
   ArrowLeft,
+  BookmarkCheck,
   BookmarkPlus,
   Briefcase,
   CalendarRange,
@@ -15,7 +17,9 @@ import {
   Sparkles,
   Wallet,
 } from 'lucide-react';
-import { Avatar, Badge, Button, Card, CardTitle, EmptyState } from '@/components/ui';
+import { Avatar, Badge, Button, Card, CardTitle, EmptyState, useToast } from '@/components/ui';
+import { ApiRequestError, apiRequest } from '@/lib/api-client';
+import { InviteCandidateModal } from '@/components/invitation/InviteCandidateModal';
 import { formatJobDate, JOB_WORK_MODE_LABELS } from '@/components/job/jobLabels';
 import {
   EXPERIENCE_EMPLOYMENT_TYPE_LABELS,
@@ -25,19 +29,64 @@ import {
   formatDesiredSalary,
   formatPeriod,
 } from './candidateLabels';
-import type { CandidateDetailDto } from '@/types/candidate';
+import type { CandidateDetailDto, CandidateListItemDto } from '@/types/candidate';
 import type { SkillCategory } from '@/types/enums';
 
 /**
  * Chi tiết hồ sơ ứng viên dành cho nhà tuyển dụng (T10.2 / UC10).
- * Hiển thị học vấn, kỹ năng, kinh nghiệm và dự án; CTA lưu hồ sơ / mời ứng tuyển chuẩn bị cho T15.
+ * Hiển thị học vấn, kỹ năng, kinh nghiệm và dự án; CTA lưu hồ sơ (T15.1) và mời ứng tuyển (T15.2).
  */
 export function CandidateDetailSection({ candidate }: { candidate: CandidateDetailDto }) {
+  const toast = useToast();
+  const [isSaved, setIsSaved] = useState(false);
+  const [isSaving, setIsSaving] = useState(false);
+  const [inviteOpen, setInviteOpen] = useState(false);
+
   const salaryLabel = formatDesiredSalary(
     candidate.desiredSalaryMin,
     candidate.desiredSalaryMax,
     candidate.salaryCurrency,
   );
+
+  // Thẻ ứng viên rút gọn phục vụ hộp thoại mời ứng tuyển (T15.2).
+  const candidateListItem: CandidateListItemDto = {
+    userId: candidate.userId,
+    fullName: candidate.fullName,
+    avatarUrl: candidate.avatarUrl,
+    headline: candidate.headline,
+    province: candidate.province,
+    desiredPosition: candidate.desiredPosition,
+    currentEducation: null,
+    skills: candidate.skills.map((skill) => ({
+      skillId: skill.skillId,
+      skillName: skill.skillName,
+      proficiency: skill.proficiency,
+    })),
+    workModes: candidate.workModes,
+    experienceCount: candidate.experiences.length,
+    projectCount: candidate.projects.length,
+  };
+
+  async function handleSave() {
+    setIsSaving(true);
+    try {
+      await apiRequest('/api/saved-candidates', { method: 'POST', body: { studentId: candidate.userId } });
+      setIsSaved(true);
+      toast.success('Đã lưu hồ sơ', `Hồ sơ của ${candidate.fullName} đã được thêm vào danh sách đã lưu.`);
+    } catch (error) {
+      if (error instanceof ApiRequestError && error.status === 409) {
+        setIsSaved(true);
+        toast.info('Hồ sơ đã được lưu', 'Ứng viên này đã có trong danh sách hồ sơ đã lưu của bạn.');
+      } else {
+        toast.error(
+          'Lưu hồ sơ thất bại',
+          error instanceof ApiRequestError ? error.message : 'Đã xảy ra lỗi. Vui lòng thử lại.',
+        );
+      }
+    } finally {
+      setIsSaving(false);
+    }
+  }
 
   const skillsByCategory = candidate.skills.reduce<Record<string, typeof candidate.skills>>((acc, skill) => {
     const key = skill.category;
@@ -78,12 +127,23 @@ export function CandidateDetailSection({ candidate }: { candidate: CandidateDeta
           <div className="flex flex-wrap items-center gap-2">
             <Button
               variant="outline"
-              disabled
-              leftIcon={<BookmarkPlus className="h-4 w-4" aria-hidden="true" />}
+              disabled={isSaved || isSaving}
+              isLoading={isSaving}
+              leftIcon={
+                isSaved ? (
+                  <BookmarkCheck className="h-4 w-4" aria-hidden="true" />
+                ) : (
+                  <BookmarkPlus className="h-4 w-4" aria-hidden="true" />
+                )
+              }
+              onClick={handleSave}
             >
-              Lưu hồ sơ
+              {isSaved ? 'Đã lưu' : 'Lưu hồ sơ'}
             </Button>
-            <Button disabled leftIcon={<Send className="h-4 w-4" aria-hidden="true" />}>
+            <Button
+              leftIcon={<Send className="h-4 w-4" aria-hidden="true" />}
+              onClick={() => setInviteOpen(true)}
+            >
               Mời ứng tuyển
             </Button>
           </div>
@@ -107,10 +167,6 @@ export function CandidateDetailSection({ candidate }: { candidate: CandidateDeta
             {salaryLabel}
           </span>
         </div>
-
-        <p className="text-caption text-text-tertiary">
-          Lưu hồ sơ và mời ứng tuyển sẽ khả dụng khi hoàn thành chức năng Quản lý lời mời (T15).
-        </p>
       </Card>
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
@@ -326,6 +382,12 @@ export function CandidateDetailSection({ candidate }: { candidate: CandidateDeta
           </Card>
         </div>
       </div>
+
+      <InviteCandidateModal
+        candidate={candidateListItem}
+        open={inviteOpen}
+        onClose={() => setInviteOpen(false)}
+      />
     </div>
   );
 }

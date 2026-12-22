@@ -1,6 +1,7 @@
 import {
   BadgeCheck,
   Bell,
+  Bookmark,
   Briefcase,
   Building,
   FileText,
@@ -82,8 +83,8 @@ export const DASHBOARD_NAV: SidebarNavGroup[] = [
     items: [
       { key: 'matches', label: 'Việc làm phù hợp', href: '/matching', icon: Sparkles },
       { key: 'saved', label: 'Việc làm đã lưu', href: '/dashboard/saved', icon: Briefcase },
-      { key: 'applications', label: 'Đơn ứng tuyển', href: '/dashboard/applications', icon: Inbox },
-      { key: 'invitations', label: 'Lời mời', href: '/dashboard/invitations', icon: Bell },
+      { key: 'applications', label: 'Đơn ứng tuyển', href: '/applications', icon: Inbox },
+      { key: 'invitations', label: 'Lời mời', href: '/invitations', icon: Bell },
     ],
   },
 ];
@@ -107,6 +108,14 @@ export const EMPLOYER_NAV: SidebarNavGroup[] = [
       { key: 'jobs', label: 'Tin tuyển dụng', href: '/company/jobs', icon: Briefcase },
       { key: 'candidates', label: 'Ứng viên', href: '/company/candidates', icon: Users },
       { key: 'matching', label: 'Gợi ý ứng viên', href: '/company/matching', icon: Sparkles },
+    ],
+  },
+  {
+    title: 'Ứng tuyển',
+    items: [
+      { key: 'applications', label: 'Đơn ứng tuyển', href: '/company/applications', icon: Inbox },
+      { key: 'invitations', label: 'Lời mời đã gửi', href: '/company/invitations', icon: Bell },
+      { key: 'saved', label: 'Hồ sơ đã lưu', href: '/company/saved', icon: Bookmark },
     ],
   },
 ];

@@ -33,6 +33,10 @@ export interface UpdateVerificationInput {
 const INDUSTRY_INCLUDE = [{ model: Industry, as: 'industry', attributes: ['id', 'name'] }];
 
 export class CompanyRepository {
+  static findById(id: number): Promise<Company | null> {
+    return Company.findByPk(id);
+  }
+
   static findByOwnerUserId(ownerUserId: number): Promise<Company | null> {
     return Company.findOne({ where: { ownerUserId }, include: INDUSTRY_INCLUDE });
   }

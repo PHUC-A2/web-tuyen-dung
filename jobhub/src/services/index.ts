@@ -17,3 +17,8 @@ export { CompanyService } from './CompanyService';
 export { JobService } from './JobService';
 export { MatchingService } from './MatchingService';
 export { CandidateService } from './CandidateService';
+export { NotificationService } from './NotificationService';
+export type { NotificationType } from './NotificationService';
+export { ApplicationService } from './ApplicationService';
+export { SavedCandidateService } from './SavedCandidateService';
+export { InvitationService } from './InvitationService';

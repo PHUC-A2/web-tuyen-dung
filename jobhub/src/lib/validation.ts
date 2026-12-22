@@ -1,5 +1,7 @@
 import {
+  APPLICATION_STATUSES,
   EXPERIENCE_EMPLOYMENT_TYPES,
+  INVITATION_STATUSES,
   JOB_EMPLOYMENT_TYPES,
   JOB_LEVELS,
   JOB_MAJOR_RELEVANCES,
@@ -9,6 +11,8 @@ import {
   PROFICIENCIES,
   USER_ROLES,
   WORK_MODES,
+  type ApplicationStatus,
+  type InvitationStatus,
   type ExperienceEmploymentType,
   type JobEmploymentType,
   type JobLevel,
@@ -23,12 +27,19 @@ import {
 import type { CandidateListQuery } from '@/types/candidate';
 import type { JobListQuery } from '@/types/job';
 import {
+  EMPLOYER_APPLICATION_STATUSES,
+  type ApplicationListQuery,
+  type EmployerApplicationStatus,
+} from '@/types/application';
+import {
   MATCHING_LEVELS,
   MATCHING_RECALCULATE_SCOPES,
   type MatchingLevel,
   type MatchingRecalculateScope,
   type MatchingSuggestionQuery,
 } from '@/types/matching';
+import type { InvitationListQuery } from '@/types/invitation';
+import type { SavedCandidateListQuery } from '@/types/savedCandidate';
 import {
   RESUME_TEMPLATES,
   type ResumeContentDto,
@@ -1399,4 +1410,184 @@ export function validateMatchingCandidateSuggestionQuery(
   searchParams: URLSearchParams,
 ): MatchingCandidateSuggestionValues {
   return { ...validateMatchingSuggestionQuery(searchParams), jobId: asRequiredId(searchParams.get('jobId')) };
+}
+
+/* -------------------------------------------------------------------------- */
+/* T14 — Ứng tuyển & quản lý trạng thái ứng tuyển (UC14/UC15)                 */
+/* -------------------------------------------------------------------------- */
+
+export interface ApplicationValues {
+  jobId: number | null;
+  resumeId: number | null;
+  coverLetter: string | null;
+}
+
+/** T14.1 — dữ liệu ứng tuyển: bắt buộc chọn tin; CV tùy chọn (mặc định dùng CV chính). */
+export function validateApplicationInput(input: Record<string, unknown>): ValidationResult<ApplicationValues> {
+  const errors: FieldErrors = {};
+
+  const jobId = asRequiredId(input.jobId);
+  if (jobId === null) errors.jobId = 'Vui lòng chọn tin tuyển dụng để ứng tuyển.';
+
+  const resumeProvided = input.resumeId !== undefined && input.resumeId !== null && input.resumeId !== '';
+  const resumeId = resumeProvided ? asRequiredId(input.resumeId) : null;
+  if (resumeProvided && resumeId === null) {
+    errors.resumeId = 'CV không hợp lệ.';
+  }
+
+  const coverLetter = asOptionalString(input.coverLetter, 5000, 'Thư giới thiệu');
+  if (coverLetter.error) errors.coverLetter = coverLetter.error;
+
+  return { values: { jobId, resumeId, coverLetter: coverLetter.value }, errors };
+}
+
+export interface ApplicationStatusValues {
+  status: EmployerApplicationStatus;
+  note: string | null;
+}
+
+/** T14.3 — nhà tuyển dụng chuyển trạng thái đơn sang một trong các trạng thái xử lý hợp lệ. */
+export function validateApplicationStatusInput(
+  input: Record<string, unknown>,
+): ValidationResult<ApplicationStatusValues> {
+  const errors: FieldErrors = {};
+
+  const statusRaw = asString(input.status).toUpperCase();
+  if (!EMPLOYER_APPLICATION_STATUSES.includes(statusRaw as EmployerApplicationStatus)) {
+    errors.status = 'Trạng thái đơn ứng tuyển không hợp lệ.';
+  }
+
+  const note = asOptionalString(input.note, 1000, 'Ghi chú');
+  if (note.error) errors.note = note.error;
+
+  return {
+    values: { status: (statusRaw as EmployerApplicationStatus) || 'REVIEWING', note: note.value },
+    errors,
+  };
+}
+
+/** Bộ lọc danh sách đơn ứng tuyển: bỏ qua giá trị không hợp lệ (truy vấn chỉ đọc). */
+export function validateApplicationListQuery(searchParams: URLSearchParams): ApplicationListQuery {
+  const query: ApplicationListQuery = { page: 1, pageSize: 10 };
+
+  const status = asString(searchParams.get('status')).toUpperCase();
+  if (APPLICATION_STATUSES.includes(status as ApplicationStatus)) {
+    query.status = status as ApplicationStatus;
+  }
+
+  const jobId = asRequiredId(searchParams.get('jobId'));
+  if (jobId !== null) query.jobId = jobId;
+
+  const page = asOptionalNumber(searchParams.get('page'));
+  if (page !== null && Number.isInteger(page) && page > 0) query.page = page;
+
+  const pageSize = asOptionalNumber(searchParams.get('pageSize'));
+  if (pageSize !== null && Number.isInteger(pageSize) && pageSize > 0) {
+    query.pageSize = Math.min(pageSize, 50);
+  }
+
+  return query;
+}
+
+/* -------------------------------------------------------------------------- */
+/* T15 — Lưu hồ sơ tiềm năng, gửi & phản hồi lời mời (UC16/UC17/UC18)         */
+/* -------------------------------------------------------------------------- */
+
+/** T15.1 — lưu/bỏ lưu hồ sơ sinh viên: bắt buộc có studentId. */
+export function validateSavedCandidateInput(input: Record<string, unknown>): ValidationResult<{ studentId: number | null }> {
+  const errors: FieldErrors = {};
+  const studentId = asRequiredId(input.studentId);
+  if (studentId === null) errors.studentId = 'Vui lòng chọn ứng viên để lưu.';
+  return { values: { studentId }, errors };
+}
+
+/** Bộ lọc danh sách hồ sơ đã lưu (tìm theo tên ứng viên) và phân trang. */
+export function validateSavedCandidateListQuery(searchParams: URLSearchParams): SavedCandidateListQuery {
+  const query: SavedCandidateListQuery = { page: 1, pageSize: 12 };
+
+  const keyword = asString(searchParams.get('keyword'));
+  if (keyword) query.keyword = keyword.slice(0, 150);
+
+  const page = asOptionalNumber(searchParams.get('page'));
+  if (page !== null && Number.isInteger(page) && page > 0) query.page = page;
+
+  const pageSize = asOptionalNumber(searchParams.get('pageSize'));
+  if (pageSize !== null && Number.isInteger(pageSize) && pageSize > 0) {
+    query.pageSize = Math.min(pageSize, 50);
+  }
+
+  return query;
+}
+
+export interface InvitationValues {
+  studentId: number | null;
+  jobId: number | null;
+  message: string | null;
+  expiresInDays: number;
+}
+
+/** T15.2 — gửi lời mời ứng tuyển: bắt buộc chọn ứng viên & tin (BR10); hạn phản hồi tùy chọn. */
+export function validateInvitationInput(input: Record<string, unknown>): ValidationResult<InvitationValues> {
+  const errors: FieldErrors = {};
+
+  const studentId = asRequiredId(input.studentId);
+  if (studentId === null) errors.studentId = 'Vui lòng chọn ứng viên để mời ứng tuyển.';
+
+  const jobId = asRequiredId(input.jobId);
+  if (jobId === null) errors.jobId = 'Vui lòng chọn tin tuyển dụng cho lời mời.';
+
+  const message = asOptionalString(input.message, 2000, 'Lời nhắn');
+  if (message.error) errors.message = message.error;
+
+  const expiresInDaysRaw = asOptionalNumber(input.expiresInDays);
+  const expiresInDays = expiresInDaysRaw ?? 14;
+  if (!Number.isInteger(expiresInDays) || expiresInDays < 1 || expiresInDays > 90) {
+    errors.expiresInDays = 'Hạn phản hồi phải là số ngày từ 1 đến 90.';
+  }
+
+  return {
+    values: {
+      studentId,
+      jobId,
+      message: message.value,
+      expiresInDays: Number.isInteger(expiresInDays) && expiresInDays >= 1 && expiresInDays <= 90 ? expiresInDays : 14,
+    },
+    errors,
+  };
+}
+
+/** Bộ lọc danh sách lời mời (theo trạng thái) và phân trang. */
+export function validateInvitationListQuery(searchParams: URLSearchParams): InvitationListQuery {
+  const query: InvitationListQuery = { page: 1, pageSize: 10 };
+
+  const status = asString(searchParams.get('status')).toUpperCase();
+  if (INVITATION_STATUSES.includes(status as InvitationStatus)) {
+    query.status = status as InvitationStatus;
+  }
+
+  const page = asOptionalNumber(searchParams.get('page'));
+  if (page !== null && Number.isInteger(page) && page > 0) query.page = page;
+
+  const pageSize = asOptionalNumber(searchParams.get('pageSize'));
+  if (pageSize !== null && Number.isInteger(pageSize) && pageSize > 0) {
+    query.pageSize = Math.min(pageSize, 50);
+  }
+
+  return query;
+}
+
+export interface InvitationResponseValues {
+  accept: boolean;
+}
+
+/** T15.3 — sinh viên chấp nhận/từ chối lời mời: `action` ∈ ACCEPT|DECLINE. */
+export function validateInvitationResponseInput(
+  input: Record<string, unknown>,
+): ValidationResult<InvitationResponseValues> {
+  const errors: FieldErrors = {};
+  const action = asString(input.action).toUpperCase();
+  if (action !== 'ACCEPT' && action !== 'DECLINE') {
+    errors.action = 'Hành động phản hồi lời mời không hợp lệ.';
+  }
+  return { values: { accept: action === 'ACCEPT' }, errors };
 }

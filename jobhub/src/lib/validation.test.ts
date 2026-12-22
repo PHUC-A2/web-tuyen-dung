@@ -2,12 +2,20 @@ import { describe, expect, it } from 'vitest';
 import {
   hasErrors,
   isValidUrl,
+  validateApplicationInput,
+  validateApplicationListQuery,
+  validateApplicationStatusInput,
   validateEducationInput,
   validateExperienceInput,
+  validateInvitationInput,
+  validateInvitationListQuery,
+  validateInvitationResponseInput,
   validateMatchingCandidateSuggestionQuery,
   validateMatchingSuggestionQuery,
   validateProfileInput,
   validateProjectInput,
+  validateSavedCandidateInput,
+  validateSavedCandidateListQuery,
   validateStudentSkillInput,
   validateWorkModeInput,
   validateWorkPreferenceInput,
@@ -277,5 +285,126 @@ describe('T12/T13 — validateMatchingSuggestionQuery / validateMatchingCandidat
       pageSize: 9,
     });
     expect(validateMatchingCandidateSuggestionQuery(new URLSearchParams()).jobId).toBeNull();
+  });
+});
+
+describe('T14.1 — validateApplicationInput', () => {
+  it('chấp nhận tin hợp lệ, CV tùy chọn và thư giới thiệu', () => {
+    const result = validateApplicationInput({ jobId: '7', resumeId: '3', coverLetter: '  Mong được ứng tuyển  ' });
+
+    expect(result.errors).toEqual({});
+    expect(result.values).toEqual({ jobId: 7, resumeId: 3, coverLetter: 'Mong được ứng tuyển' });
+  });
+
+  it('cho phép bỏ trống CV (mặc định dùng CV chính) và thư giới thiệu', () => {
+    const result = validateApplicationInput({ jobId: 7 });
+
+    expect(result.errors).toEqual({});
+    expect(result.values).toEqual({ jobId: 7, resumeId: null, coverLetter: null });
+  });
+
+  it('báo lỗi khi thiếu tin tuyển dụng', () => {
+    const result = validateApplicationInput({});
+    expect(hasErrors(result.errors)).toBe(true);
+    expect(result.errors.jobId).toBeDefined();
+  });
+
+  it('báo lỗi khi CV được cung cấp nhưng không hợp lệ', () => {
+    const result = validateApplicationInput({ jobId: 7, resumeId: 'abc' });
+    expect(result.errors.resumeId).toBe('CV không hợp lệ.');
+  });
+});
+
+describe('T14.3 — validateApplicationStatusInput', () => {
+  it('nhận trạng thái xử lý hợp lệ (không phân biệt hoa/thường) kèm ghi chú', () => {
+    const result = validateApplicationStatusInput({ status: 'interview', note: '  Hẹn vòng 1  ' });
+
+    expect(result.errors).toEqual({});
+    expect(result.values).toEqual({ status: 'INTERVIEW', note: 'Hẹn vòng 1' });
+  });
+
+  it('từ chối trạng thái không nằm trong danh sách xử lý của nhà tuyển dụng', () => {
+    expect(hasErrors(validateApplicationStatusInput({ status: 'WITHDRAWN' }).errors)).toBe(true);
+    expect(hasErrors(validateApplicationStatusInput({ status: 'SUBMITTED' }).errors)).toBe(true);
+  });
+});
+
+describe('T14 — validateApplicationListQuery', () => {
+  it('mặc định page=1, pageSize=10 khi truy vấn rỗng', () => {
+    expect(validateApplicationListQuery(new URLSearchParams())).toEqual({ page: 1, pageSize: 10 });
+  });
+
+  it('đọc trạng thái, jobId và phân trang hợp lệ', () => {
+    expect(validateApplicationListQuery(new URLSearchParams('status=reviewing&jobId=5&page=2&pageSize=20'))).toEqual({
+      status: 'REVIEWING',
+      jobId: 5,
+      page: 2,
+      pageSize: 20,
+    });
+  });
+
+  it('bỏ qua giá trị không hợp lệ và giới hạn pageSize tối đa 50', () => {
+    const query = validateApplicationListQuery(new URLSearchParams('status=UNKNOWN&page=0&pageSize=999'));
+    expect(query.status).toBeUndefined();
+    expect(query.page).toBe(1);
+    expect(query.pageSize).toBe(50);
+  });
+});
+
+describe('T15.1 — validateSavedCandidateInput / validateSavedCandidateListQuery', () => {
+  it('bắt buộc có studentId hợp lệ', () => {
+    expect(validateSavedCandidateInput({ studentId: '9' }).values).toEqual({ studentId: 9 });
+    expect(hasErrors(validateSavedCandidateInput({ studentId: 'abc' }).errors)).toBe(true);
+    expect(hasErrors(validateSavedCandidateInput({}).errors)).toBe(true);
+  });
+
+  it('mặc định phân trang danh sách đã lưu và giới hạn pageSize', () => {
+    expect(validateSavedCandidateListQuery(new URLSearchParams())).toEqual({ page: 1, pageSize: 12 });
+    expect(validateSavedCandidateListQuery(new URLSearchParams('keyword=  Nguyễn  ')).keyword).toBe('Nguyễn');
+    expect(validateSavedCandidateListQuery(new URLSearchParams('pageSize=999')).pageSize).toBe(50);
+  });
+});
+
+describe('T15.2 — validateInvitationInput', () => {
+  it('chấp nhận ứng viên + tin hợp lệ, mặc định hạn phản hồi 14 ngày', () => {
+    const result = validateInvitationInput({ studentId: '7', jobId: '3', message: '  Mời bạn ứng tuyển  ' });
+
+    expect(result.errors).toEqual({});
+    expect(result.values).toEqual({
+      studentId: 7,
+      jobId: 3,
+      message: 'Mời bạn ứng tuyển',
+      expiresInDays: 14,
+    });
+  });
+
+  it('báo lỗi khi thiếu ứng viên và/hoặc tin tuyển dụng', () => {
+    const result = validateInvitationInput({});
+    expect(result.errors.studentId).toBeDefined();
+    expect(result.errors.jobId).toBeDefined();
+  });
+
+  it('từ chối hạn phản hồi ngoài khoảng 1–90 ngày', () => {
+    expect(validateInvitationInput({ studentId: 7, jobId: 3, expiresInDays: 0 }).errors.expiresInDays).toBeDefined();
+    expect(
+      validateInvitationInput({ studentId: 7, jobId: 3, expiresInDays: 120 }).errors.expiresInDays,
+    ).toBeDefined();
+  });
+});
+
+describe('T15.2/T15.3 — validateInvitationListQuery / validateInvitationResponseInput', () => {
+  it('đọc bộ lọc trạng thái và phân trang lời mời', () => {
+    expect(validateInvitationListQuery(new URLSearchParams())).toEqual({ page: 1, pageSize: 10 });
+    expect(validateInvitationListQuery(new URLSearchParams('status=accepted&page=2'))).toEqual({
+      status: 'ACCEPTED',
+      page: 2,
+      pageSize: 10,
+    });
+  });
+
+  it('chuẩn hóa hành động phản hồi ACCEPT/DECLINE', () => {
+    expect(validateInvitationResponseInput({ action: 'accept' }).values).toEqual({ accept: true });
+    expect(validateInvitationResponseInput({ action: 'DECLINE' }).values).toEqual({ accept: false });
+    expect(hasErrors(validateInvitationResponseInput({ action: 'MAYBE' }).errors)).toBe(true);
   });
 });

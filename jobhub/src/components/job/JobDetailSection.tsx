@@ -1,5 +1,6 @@
 'use client';
 
+import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { motion } from 'framer-motion';
 import {
@@ -14,6 +15,8 @@ import {
   Users,
 } from 'lucide-react';
 import { Badge, Breadcrumb, Button, Card, useToast } from '@/components/ui';
+import { useAuth } from '@/components/shared';
+import { ApplyApplicationModal } from '@/components/application/ApplyApplicationModal';
 import { fadeInUp } from '@/lib/motion';
 import {
   JOB_EMPLOYMENT_TYPE_LABELS,
@@ -30,14 +33,24 @@ import type { JobDto } from '@/types/job';
 export function JobDetailSection({ job }: { job: JobDto }) {
   const router = useRouter();
   const toast = useToast();
+  const { user } = useAuth();
+  const [applyOpen, setApplyOpen] = useState(false);
 
   const locationLabel = job.location || job.province || 'Toàn quốc';
 
   function handleApply() {
-    toast.info(
-      'Ứng tuyển vị trí này',
-      'Vui lòng đăng nhập bằng tài khoản sinh viên và chọn CV để ứng tuyển.',
-    );
+    if (!user) {
+      toast.info(
+        'Ứng tuyển vị trí này',
+        'Vui lòng đăng nhập bằng tài khoản sinh viên và chọn CV để ứng tuyển.',
+      );
+      return;
+    }
+    if (user.role !== 'STUDENT') {
+      toast.info('Không thể ứng tuyển', 'Chỉ tài khoản sinh viên mới có thể ứng tuyển vào tin tuyển dụng.');
+      return;
+    }
+    setApplyOpen(true);
   }
 
   function handleSave() {
@@ -228,6 +241,8 @@ export function JobDetailSection({ job }: { job: JobDto }) {
           </Card>
         </aside>
       </div>
+
+      <ApplyApplicationModal job={job} open={applyOpen} onClose={() => setApplyOpen(false)} />
     </motion.div>
   );
 }

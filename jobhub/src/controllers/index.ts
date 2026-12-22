@@ -15,3 +15,6 @@ export { CompanyController } from './CompanyController';
 export { JobController } from './JobController';
 export { MatchingController } from './MatchingController';
 export { CandidateController } from './CandidateController';
+export { ApplicationController } from './ApplicationController';
+export { SavedCandidateController } from './SavedCandidateController';
+export { InvitationController } from './InvitationController';
