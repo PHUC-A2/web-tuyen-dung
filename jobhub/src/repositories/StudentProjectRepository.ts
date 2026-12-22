@@ -1,4 +1,5 @@
 import { ProjectSkill, Skill, StudentProject } from '@/models';
+import type { Transaction } from 'sequelize';
 
 /**
  * Repository cho bảng `student_projects` + `project_skills` (T05.3).
@@ -45,8 +46,11 @@ export class StudentProjectRepository {
     return StudentProject.findByPk(id, { include: SKILL_INCLUDE });
   }
 
-  static create(input: CreateStudentProjectInput): Promise<StudentProject> {
-    return StudentProject.create(input);
+  static create(
+    input: CreateStudentProjectInput,
+    transaction?: Transaction,
+  ): Promise<StudentProject> {
+    return StudentProject.create(input, { transaction });
   }
 
   static async update(id: number, input: UpdateStudentProjectInput): Promise<void> {

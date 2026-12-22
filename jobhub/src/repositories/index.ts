@@ -33,3 +33,16 @@ export type {
 } from './StudentProjectRepository';
 export { StudentWorkPreferenceRepository } from './StudentWorkPreferenceRepository';
 export { CatalogRepository } from './CatalogRepository';
+export { ResumeRepository } from './ResumeRepository';
+export type { CreateResumeInput, UpdateResumeInput } from './ResumeRepository';
+export { ResumeAnalysisRepository } from './ResumeAnalysisRepository';
+export type {
+  CreateResumeAnalysisInput,
+  UpdateResumeAnalysisInput,
+} from './ResumeAnalysisRepository';
+export { CompanyRepository } from './CompanyRepository';
+export type {
+  CreateCompanyInput,
+  UpdateCompanyInput,
+  UpdateVerificationInput,
+} from './CompanyRepository';

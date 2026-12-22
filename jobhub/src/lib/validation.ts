@@ -10,6 +10,12 @@ import {
   type UserRole,
   type WorkMode,
 } from '@/types/enums';
+import {
+  RESUME_TEMPLATES,
+  type ResumeContentDto,
+  type ResumeExtractedData,
+  type ResumeTemplate,
+} from '@/types/resume';
 
 /**
  * Kiểm tra dữ liệu biểu mẫu (dùng chung cho client và server).
@@ -696,6 +702,299 @@ export function validateWorkModeInput(input: Record<string, unknown>): Validatio
   }
 
   return { values: { workMode: (mode as WorkMode) || 'ONSITE' }, errors };
+}
+
+/* -------------------------------------------------------------------------- */
+/* CV Builder, tải lên & xác nhận (T06 — UC05/UC06)                           */
+/* -------------------------------------------------------------------------- */
+
+/** Chuỗi tùy chọn không giới hạn cứng (dùng cho snapshot nội dung CV). */
+function asNullableText(value: unknown, maxLength: number): string | null {
+  const raw = asString(value);
+  if (!raw) return null;
+  return raw.length > maxLength ? raw.slice(0, maxLength) : raw;
+}
+
+/** Mảng chuỗi đã cắt khoảng trắng, bỏ rỗng và loại trùng. */
+function asTextList(value: unknown, maxLength: number, maxItems = 60): string[] {
+  if (!Array.isArray(value)) return [];
+  const result: string[] = [];
+  for (const item of value) {
+    const raw = asString(item).slice(0, maxLength);
+    if (raw && !result.includes(raw)) result.push(raw);
+    if (result.length >= maxItems) break;
+  }
+  return result;
+}
+
+/** Chuẩn hóa nội dung CV do Builder gửi lên (dữ liệu snapshot, không cần chặt chẽ). */
+export function normalizeResumeContent(input: unknown): ResumeContentDto {
+  const source = (input && typeof input === 'object' ? input : {}) as Record<string, unknown>;
+
+  const educations = Array.isArray(source.educations) ? source.educations : [];
+  const experiences = Array.isArray(source.experiences) ? source.experiences : [];
+  const projects = Array.isArray(source.projects) ? source.projects : [];
+
+  const templateRaw = asString(source.template).toUpperCase();
+  const template = RESUME_TEMPLATES.includes(templateRaw as ResumeTemplate)
+    ? (templateRaw as ResumeTemplate)
+    : 'CLASSIC';
+
+  return {
+    template,
+    fullName: asString(source.fullName).slice(0, 150),
+    headline: asNullableText(source.headline, 255),
+    email: asString(source.email).slice(0, 191),
+    phone: asNullableText(source.phone, 20),
+    address: asNullableText(source.address, 500),
+    summary: asNullableText(source.summary, 2000),
+    skills: asTextList(source.skills, 150),
+    educations: educations.slice(0, 30).map((item) => {
+      const entry = (item && typeof item === 'object' ? item : {}) as Record<string, unknown>;
+      return {
+        school: asString(entry.school).slice(0, 255),
+        major: asString(entry.major).slice(0, 255),
+        degree: asNullableText(entry.degree, 100),
+        period: asString(entry.period).slice(0, 50),
+      };
+    }),
+    experiences: experiences.slice(0, 30).map((item) => {
+      const entry = (item && typeof item === 'object' ? item : {}) as Record<string, unknown>;
+      return {
+        company: asString(entry.company).slice(0, 255),
+        position: asString(entry.position).slice(0, 255),
+        period: asString(entry.period).slice(0, 50),
+        description: asNullableText(entry.description, 2000),
+      };
+    }),
+    projects: projects.slice(0, 30).map((item) => {
+      const entry = (item && typeof item === 'object' ? item : {}) as Record<string, unknown>;
+      return {
+        name: asString(entry.name).slice(0, 255),
+        role: asNullableText(entry.role, 150),
+        description: asNullableText(entry.description, 2000),
+      };
+    }),
+  };
+}
+
+export interface ResumeValues {
+  title: string;
+  content: ResumeContentDto;
+  isDefault: boolean;
+}
+
+/** T06.1 — CV Builder: tiêu đề bắt buộc; phần nội dung được chuẩn hóa an toàn. */
+export function validateResumeInput(input: Record<string, unknown>): ValidationResult<ResumeValues> {
+  const errors: FieldErrors = {};
+
+  const title = asString(input.title);
+  if (!title) {
+    errors.title = 'Vui lòng nhập tên CV.';
+  } else if (title.length > 255) {
+    errors.title = 'Tên CV không được vượt quá 255 ký tự.';
+  }
+
+  return {
+    values: {
+      title,
+      content: normalizeResumeContent(input.content),
+      isDefault: input.isDefault === true || input.isDefault === 'true',
+    },
+    errors,
+  };
+}
+
+/** T06.3 — chuẩn hóa dữ liệu trích xuất (đã chỉnh sửa) trước khi ghi vào hồ sơ. */
+export function normalizeExtractedData(input: unknown): ResumeExtractedData {
+  const source = (input && typeof input === 'object' ? input : {}) as Record<string, unknown>;
+
+  const toYear = (value: unknown): number | null => {
+    const parsed = asOptionalNumber(value);
+    if (parsed === null || !Number.isInteger(parsed) || parsed < 1900 || parsed > CURRENT_YEAR + 10) return null;
+    return parsed;
+  };
+
+  const educations = Array.isArray(source.educations) ? source.educations : [];
+  const skills = Array.isArray(source.skills) ? source.skills : [];
+  const experiences = Array.isArray(source.experiences) ? source.experiences : [];
+  const projects = Array.isArray(source.projects) ? source.projects : [];
+
+  return {
+    fullName: asNullableText(source.fullName, 150),
+    email: asNullableText(source.email, 191),
+    phone: asNullableText(source.phone, 20),
+    summary: asNullableText(source.summary, 2000),
+    educations: educations.slice(0, 30).map((item) => {
+      const entry = (item && typeof item === 'object' ? item : {}) as Record<string, unknown>;
+      const startYear = toYear(entry.startYear);
+      const endYear = toYear(entry.endYear);
+      const isCurrent = entry.isCurrent === true || entry.isCurrent === 'true';
+      return {
+        school: asString(entry.school).slice(0, 255),
+        major: asString(entry.major).slice(0, 255),
+        degree: asNullableText(entry.degree, 100),
+        startYear,
+        endYear: isCurrent ? null : endYear,
+        isCurrent,
+      };
+    }),
+    skills: skills
+      .slice(0, 60)
+      .map((item) => {
+        const entry = (item && typeof item === 'object' ? item : {}) as Record<string, unknown>;
+        const name = typeof item === 'string' ? asString(item) : asString(entry.name);
+        return { name: name.slice(0, 150) };
+      })
+      .filter((skill) => skill.name.length > 0),
+    experiences: experiences.slice(0, 30).map((item) => {
+      const entry = (item && typeof item === 'object' ? item : {}) as Record<string, unknown>;
+      const startDate = parseDate(entry.startDate);
+      const endDate = parseDate(entry.endDate);
+      const isCurrent = entry.isCurrent === true || entry.isCurrent === 'true';
+      return {
+        companyName: asString(entry.companyName).slice(0, 255),
+        position: asString(entry.position).slice(0, 255),
+        startDate: startDate.value,
+        endDate: isCurrent ? null : endDate.value,
+        isCurrent,
+        description: asNullableText(entry.description, 2000),
+      };
+    }),
+    projects: projects.slice(0, 30).map((item) => {
+      const entry = (item && typeof item === 'object' ? item : {}) as Record<string, unknown>;
+      return {
+        name: asString(entry.name).slice(0, 255),
+        role: asNullableText(entry.role, 150),
+        description: asNullableText(entry.description, 2000),
+      };
+    }),
+  };
+}
+
+export interface ResumeConfirmValues {
+  confirmedData: ResumeExtractedData;
+}
+
+/** T06.3 — xác nhận dữ liệu trích xuất: cần đối tượng `confirmedData`. */
+export function validateResumeConfirmInput(
+  input: Record<string, unknown>,
+): ValidationResult<ResumeConfirmValues> {
+  const errors: FieldErrors = {};
+  if (!input.confirmedData || typeof input.confirmedData !== 'object') {
+    errors.confirmedData = 'Thiếu dữ liệu xác nhận.';
+  }
+
+  return { values: { confirmedData: normalizeExtractedData(input.confirmedData) }, errors };
+}
+
+/* -------------------------------------------------------------------------- */
+/* Hồ sơ doanh nghiệp (T07 — UC07)                                            */
+/* -------------------------------------------------------------------------- */
+
+/** Tạo slug từ tên doanh nghiệp (chữ thường, gạch nối, bỏ dấu tiếng Việt). */
+export function slugify(value: string): string {
+  return value
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/đ/g, 'd')
+    .replace(/Đ/g, 'D')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 255);
+}
+
+export interface CompanyValues {
+  industryId: number;
+  name: string;
+  slug: string;
+  taxCode: string | null;
+  description: string | null;
+  website: string | null;
+  logoUrl: string | null;
+  email: string | null;
+  phone: string | null;
+  address: string | null;
+  province: string | null;
+}
+
+/** T07.1 — hồ sơ doanh nghiệp: name/industry bắt buộc; slug tự sinh nếu bỏ trống. */
+export function validateCompanyInput(input: Record<string, unknown>): ValidationResult<CompanyValues> {
+  const errors: FieldErrors = {};
+
+  const name = asString(input.name);
+  if (!name) {
+    errors.name = 'Vui lòng nhập tên doanh nghiệp.';
+  } else if (name.length > 255) {
+    errors.name = 'Tên doanh nghiệp không được vượt quá 255 ký tự.';
+  }
+
+  const industryId = asRequiredId(input.industryId);
+  if (industryId === null) errors.industryId = 'Vui lòng chọn lĩnh vực hoạt động.';
+
+  let slug = asString(input.slug).toLowerCase();
+  if (slug) {
+    if (slug.length > 255) {
+      errors.slug = 'Định danh (slug) không được vượt quá 255 ký tự.';
+    } else if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug)) {
+      errors.slug = 'Định danh chỉ gồm chữ thường, số và dấu gạch nối.';
+    }
+  } else {
+    slug = slugify(name);
+    if (!slug) errors.slug = 'Vui lòng nhập định danh (slug) cho doanh nghiệp.';
+  }
+
+  const taxCode = asOptionalString(input.taxCode, 50, 'Mã số thuế');
+  if (taxCode.error) errors.taxCode = taxCode.error;
+
+  const description = asOptionalString(input.description, 5000, 'Mô tả');
+  if (description.error) errors.description = description.error;
+
+  const website = asOptionalString(input.website, 500, 'Website');
+  if (website.error) errors.website = website.error;
+  else if (website.value && !isValidUrl(website.value)) errors.website = 'Website không hợp lệ.';
+
+  const logoUrl = asOptionalString(input.logoUrl, 500, 'Logo');
+  if (logoUrl.error) errors.logoUrl = logoUrl.error;
+  else if (logoUrl.value && !isValidUrl(logoUrl.value, true)) errors.logoUrl = 'Logo không hợp lệ.';
+
+  const emailRaw = asString(input.email).toLowerCase();
+  let email: string | null = null;
+  if (emailRaw) {
+    if (!isValidEmail(emailRaw)) errors.email = 'Email không hợp lệ.';
+    else email = emailRaw;
+  }
+
+  const phoneRaw = asString(input.phone);
+  let phone: string | null = null;
+  if (phoneRaw) {
+    if (!PHONE_PATTERN.test(phoneRaw)) errors.phone = 'Số điện thoại không hợp lệ.';
+    else phone = phoneRaw;
+  }
+
+  const address = asOptionalString(input.address, 500, 'Địa chỉ');
+  if (address.error) errors.address = address.error;
+
+  const province = asOptionalString(input.province, 100, 'Tỉnh/Thành phố');
+  if (province.error) errors.province = province.error;
+
+  return {
+    values: {
+      industryId: industryId ?? 0,
+      name,
+      slug,
+      taxCode: taxCode.value,
+      description: description.value,
+      website: website.value,
+      logoUrl: logoUrl.value,
+      email,
+      phone,
+      address: address.value,
+      province: province.value,
+    },
+    errors,
+  };
 }
 
 export function hasErrors(errors: FieldErrors): boolean {

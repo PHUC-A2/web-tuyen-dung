@@ -1,4 +1,5 @@
 import {
+  BadgeCheck,
   Bell,
   Briefcase,
   Building,
@@ -73,7 +74,7 @@ export const DASHBOARD_NAV: SidebarNavGroup[] = [
     title: 'Hồ sơ & CV',
     items: [
       { key: 'profile', label: 'Hồ sơ của tôi', href: '/profile', icon: User },
-      { key: 'resumes', label: 'CV của tôi', href: '/dashboard/resumes', icon: FileText },
+      { key: 'resumes', label: 'CV của tôi', href: '/cv', icon: FileText },
     ],
   },
   {
@@ -83,6 +84,21 @@ export const DASHBOARD_NAV: SidebarNavGroup[] = [
       { key: 'saved', label: 'Việc làm đã lưu', href: '/dashboard/saved', icon: Briefcase },
       { key: 'applications', label: 'Đơn ứng tuyển', href: '/dashboard/applications', icon: Inbox },
       { key: 'invitations', label: 'Lời mời', href: '/dashboard/invitations', icon: Bell },
+    ],
+  },
+];
+
+/** Điều hướng khu vực nhà tuyển dụng (/company) — dành cho tài khoản Employer. */
+export const EMPLOYER_NAV: SidebarNavGroup[] = [
+  {
+    title: 'Tổng quan',
+    items: [{ key: 'overview', label: 'Bảng điều khiển', href: '/dashboard', icon: LayoutDashboard }],
+  },
+  {
+    title: 'Doanh nghiệp',
+    items: [
+      { key: 'company', label: 'Hồ sơ doanh nghiệp', href: '/company', icon: Building },
+      { key: 'verification', label: 'Xác minh doanh nghiệp', href: '/company/verification', icon: BadgeCheck },
     ],
   },
 ];

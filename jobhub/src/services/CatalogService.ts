@@ -25,4 +25,10 @@ export class CatalogService {
     const skills = await CatalogRepository.listSkills(category);
     return skills.map((skill) => ({ id: skill.id, name: skill.name, category: skill.category }));
   }
+
+  /** T07.1 — danh mục lĩnh vực hoạt động để chọn khi tạo hồ sơ doanh nghiệp. */
+  static async listIndustries(): Promise<CatalogOptionDto[]> {
+    const industries = await CatalogRepository.listIndustries();
+    return industries.map((industry) => ({ id: industry.id, name: industry.name }));
+  }
 }

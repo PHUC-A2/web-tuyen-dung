@@ -1,4 +1,5 @@
 import { StudentProfile } from '@/models';
+import type { Transaction } from 'sequelize';
 import type { ProfileVisibility } from '@/types/enums';
 
 /**
@@ -28,19 +29,26 @@ export class StudentProfileRepository {
   }
 
   /** Tạo mới hoặc cập nhật hồ sơ theo khóa chính `user_id`. */
-  static async upsert(userId: number, input: UpsertStudentProfileInput): Promise<StudentProfile> {
-    const [profile] = await StudentProfile.upsert({
-      userId,
-      headline: input.headline,
-      bio: input.bio,
-      address: input.address,
-      province: input.province,
-      desiredPosition: input.desiredPosition,
-      desiredSalaryMin: toDecimal(input.desiredSalaryMin),
-      desiredSalaryMax: toDecimal(input.desiredSalaryMax),
-      salaryCurrency: input.salaryCurrency,
-      profileVisibility: input.profileVisibility,
-    });
+  static async upsert(
+    userId: number,
+    input: UpsertStudentProfileInput,
+    transaction?: Transaction,
+  ): Promise<StudentProfile> {
+    const [profile] = await StudentProfile.upsert(
+      {
+        userId,
+        headline: input.headline,
+        bio: input.bio,
+        address: input.address,
+        province: input.province,
+        desiredPosition: input.desiredPosition,
+        desiredSalaryMin: toDecimal(input.desiredSalaryMin),
+        desiredSalaryMax: toDecimal(input.desiredSalaryMax),
+        salaryCurrency: input.salaryCurrency,
+        profileVisibility: input.profileVisibility,
+      },
+      { transaction },
+    );
 
     return profile;
   }

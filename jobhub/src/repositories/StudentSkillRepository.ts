@@ -1,3 +1,4 @@
+import type { Transaction } from 'sequelize';
 import { Skill, StudentSkill } from '@/models';
 import type { Proficiency } from '@/types/enums';
 
@@ -33,13 +34,16 @@ export class StudentSkillRepository {
     return StudentSkill.findOne({ where: { studentId, skillId } });
   }
 
-  static create(input: CreateStudentSkillInput): Promise<StudentSkill> {
-    return StudentSkill.create({
-      studentId: input.studentId,
-      skillId: input.skillId,
-      proficiency: input.proficiency,
-      yearsExperience: input.yearsExperience.toFixed(1),
-    });
+  static create(input: CreateStudentSkillInput, transaction?: Transaction): Promise<StudentSkill> {
+    return StudentSkill.create(
+      {
+        studentId: input.studentId,
+        skillId: input.skillId,
+        proficiency: input.proficiency,
+        yearsExperience: input.yearsExperience.toFixed(1),
+      },
+      { transaction },
+    );
   }
 
   static async update(id: number, input: UpdateStudentSkillInput): Promise<void> {

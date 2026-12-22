@@ -9,6 +9,7 @@ export { Sidebar, SidebarNav, type SidebarNavProps, type SidebarProps } from './
 export {
   ADMIN_NAV,
   DASHBOARD_NAV,
+  EMPLOYER_NAV,
   resolveActiveKey,
   type SidebarNavGroup,
   type SidebarNavItem,

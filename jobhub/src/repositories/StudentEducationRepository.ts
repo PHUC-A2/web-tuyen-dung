@@ -1,4 +1,4 @@
-import { Op } from 'sequelize';
+import { Op, type Transaction } from 'sequelize';
 import { Major, StudentEducation, University } from '@/models';
 
 /**
@@ -42,8 +42,8 @@ export class StudentEducationRepository {
     return StudentEducation.findByPk(id, { include: LIST_INCLUDE });
   }
 
-  static create(input: CreateStudentEducationInput): Promise<StudentEducation> {
-    return StudentEducation.create(input);
+  static create(input: CreateStudentEducationInput, transaction?: Transaction): Promise<StudentEducation> {
+    return StudentEducation.create(input, { transaction });
   }
 
   static async update(id: number, input: UpdateStudentEducationInput): Promise<void> {
@@ -55,7 +55,11 @@ export class StudentEducationRepository {
   }
 
   /** Chỉ cho phép một mục học vấn được đánh dấu "đang theo học". */
-  static async clearCurrent(studentId: number, exceptId?: number): Promise<void> {
+  static async clearCurrent(
+    studentId: number,
+    exceptId?: number,
+    transaction?: Transaction,
+  ): Promise<void> {
     await StudentEducation.update(
       { isCurrent: false },
       {
@@ -64,6 +68,7 @@ export class StudentEducationRepository {
           isCurrent: true,
           ...(exceptId ? { id: { [Op.ne]: exceptId } } : {}),
         },
+        transaction,
       },
     );
   }

@@ -7,14 +7,15 @@ import { LogOut, Menu, SlidersHorizontal, User } from 'lucide-react';
 import { Avatar, Drawer, Dropdown, useToast } from '@/components/ui';
 import { useAuth } from '@/components/shared';
 import { Sidebar, SidebarNav } from './Sidebar';
-import { ADMIN_NAV, DASHBOARD_NAV, resolveActiveKey, type SidebarNavGroup } from './nav-config';
+import { ADMIN_NAV, DASHBOARD_NAV, EMPLOYER_NAV, resolveActiveKey, type SidebarNavGroup } from './nav-config';
 import { pageTransition } from '@/lib/motion';
 
-export type DashboardVariant = 'admin' | 'student';
+export type DashboardVariant = 'admin' | 'student' | 'employer';
 
 const NAV_BY_VARIANT: Record<DashboardVariant, SidebarNavGroup[]> = {
   admin: ADMIN_NAV,
   student: DASHBOARD_NAV,
+  employer: EMPLOYER_NAV,
 };
 
 export interface DashboardShellProps {
@@ -95,7 +96,8 @@ export function DashboardShell({ variant, title, userName = 'Người dùng', br
                   key: 'profile',
                   label: 'Hồ sơ cá nhân',
                   icon: <User className="h-4 w-4" aria-hidden="true" />,
-                  onClick: () => router.push(variant === 'admin' ? '/admin' : '/profile'),
+                  onClick: () =>
+                    router.push(variant === 'admin' ? '/admin' : variant === 'employer' ? '/company' : '/profile'),
                 },
                 {
                   key: 'settings',

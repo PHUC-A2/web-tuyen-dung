@@ -1,4 +1,5 @@
 import { StudentExperience } from '@/models';
+import type { Transaction } from 'sequelize';
 import type { ExperienceEmploymentType } from '@/types/enums';
 
 /**
@@ -34,8 +35,11 @@ export class StudentExperienceRepository {
     return StudentExperience.findByPk(id);
   }
 
-  static create(input: CreateStudentExperienceInput): Promise<StudentExperience> {
-    return StudentExperience.create(input);
+  static create(
+    input: CreateStudentExperienceInput,
+    transaction?: Transaction,
+  ): Promise<StudentExperience> {
+    return StudentExperience.create(input, { transaction });
   }
 
   static async update(id: number, input: UpdateStudentExperienceInput): Promise<void> {

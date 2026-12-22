@@ -11,3 +11,6 @@ export { ExperienceService } from './ExperienceService';
 export { ProjectService } from './ProjectService';
 export { WorkPreferenceService } from './WorkPreferenceService';
 export { CatalogService } from './CatalogService';
+export { ResumeService } from './ResumeService';
+export { ResumeAnalysisService } from './ResumeAnalysisService';
+export { CompanyService } from './CompanyService';

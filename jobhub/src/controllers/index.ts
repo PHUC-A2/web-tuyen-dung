@@ -9,3 +9,6 @@ export { StudentSkillController } from './StudentSkillController';
 export { ExperienceController } from './ExperienceController';
 export { ProjectController } from './ProjectController';
 export { WorkPreferenceController } from './WorkPreferenceController';
+export { ResumeController } from './ResumeController';
+export { CatalogController } from './CatalogController';
+export { CompanyController } from './CompanyController';
