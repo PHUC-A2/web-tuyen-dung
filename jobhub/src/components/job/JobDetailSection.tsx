@@ -5,7 +5,6 @@ import { useRouter } from 'next/navigation';
 import { motion } from 'framer-motion';
 import {
   BadgeCheck,
-  Bookmark,
   Briefcase,
   Building2,
   CalendarClock,
@@ -51,10 +50,6 @@ export function JobDetailSection({ job }: { job: JobDto }) {
       return;
     }
     setApplyOpen(true);
-  }
-
-  function handleSave() {
-    toast.info('Lưu việc làm', 'Đăng nhập bằng tài khoản sinh viên để lưu việc làm vào danh sách của bạn.');
   }
 
   return (
@@ -218,14 +213,6 @@ export function JobDetailSection({ job }: { job: JobDto }) {
               onClick={handleApply}
             >
               Ứng tuyển ngay
-            </Button>
-            <Button
-              fullWidth
-              variant="outline"
-              leftIcon={<Bookmark className="h-4 w-4" aria-hidden="true" />}
-              onClick={handleSave}
-            >
-              Lưu việc làm
             </Button>
           </Card>
         </aside>
