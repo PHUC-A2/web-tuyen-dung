@@ -49,6 +49,61 @@ export function toResumeAnalysisDto(analysis: ResumeAnalysis): ResumeAnalysisDto
   };
 }
 
+/** Chuỗi khoảng thời gian học vấn: "2021 - 2025", "2021 - nay". */
+export function formatYearRange(startYear: number | null, endYear: number | null, isCurrent: boolean): string {
+  const start = startYear ? String(startYear) : '';
+  const end = isCurrent ? 'nay' : endYear ? String(endYear) : '';
+  if (!start && !end) return '';
+  return `${start || '?'} - ${end || '?'}`;
+}
+
+/** Chuỗi khoảng thời gian kinh nghiệm dạng "MM/YYYY - MM/YYYY" từ ngày ISO. */
+export function formatMonthRange(startDate: string | null, endDate: string | null, isCurrent: boolean): string {
+  const format = (value: string | null): string => {
+    if (!value) return '';
+    const [year, month] = value.split('-');
+    return month ? `${month}/${year}` : year ?? '';
+  };
+  const start = format(startDate);
+  const end = isCurrent ? 'nay' : format(endDate);
+  if (!start && !end) return '';
+  return `${start || '?'} - ${end || '?'}`;
+}
+
+/**
+ * UC06 — chuẩn hóa dữ liệu trích xuất từ CV tải lên thành `ResumeContentDto`
+ * để lưu `resumes.content_json`, giúp CV tải lên hiển thị xem trước và xuất được PDF.
+ */
+export function toResumeContentFromExtracted(data: ResumeExtractedData): ResumeContentDto {
+  return {
+    template: 'CLASSIC',
+    fullName: data.fullName ?? '',
+    headline: null,
+    email: data.email ?? '',
+    phone: data.phone ?? null,
+    address: null,
+    summary: data.summary ?? null,
+    skills: data.skills.map((skill) => skill.name).filter(Boolean),
+    educations: data.educations.map((education) => ({
+      school: education.school || '',
+      major: education.major || '',
+      degree: education.degree,
+      period: formatYearRange(education.startYear, education.endYear, education.isCurrent),
+    })),
+    experiences: data.experiences.map((experience) => ({
+      company: experience.companyName,
+      position: experience.position,
+      period: formatMonthRange(experience.startDate, experience.endDate, experience.isCurrent),
+      description: experience.description,
+    })),
+    projects: data.projects.map((project) => ({
+      name: project.name,
+      role: project.role,
+      description: project.description,
+    })),
+  };
+}
+
 /** Company kèm quan hệ `industry` khi truy vấn `include`. */
 type CompanyWithIndustry = Company & { industry?: { id: number; name: string } | null };
 

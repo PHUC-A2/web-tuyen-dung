@@ -1,38 +1,8 @@
-import Link from 'next/link';
 import { Globe, Mail, MapPin, MessageCircle, Phone } from 'lucide-react';
 import { BrandLogo } from './BrandLogo';
+import { FooterNav } from './FooterNav';
 
-const FOOTER_GROUPS: { title: string; links: { label: string; href: string }[] }[] = [
-  {
-    title: 'Dành cho sinh viên',
-    links: [
-      { label: 'Tìm việc làm', href: '/jobs' },
-      { label: 'Tạo CV trực tuyến', href: '/cv' },
-      { label: 'Việc làm gợi ý', href: '/matching' },
-      { label: 'Cẩm nang nghề nghiệp', href: '/blog' },
-    ],
-  },
-  {
-    title: 'Dành cho doanh nghiệp',
-    links: [
-      { label: 'Đăng tin tuyển dụng', href: '/company/jobs/create' },
-      { label: 'Tìm ứng viên', href: '/company/candidates' },
-      { label: 'Bảng giá dịch vụ', href: '/pricing' },
-      { label: 'Liên hệ tư vấn', href: '/contact' },
-    ],
-  },
-  {
-    title: 'Về nền tảng',
-    links: [
-      { label: 'Giới thiệu', href: '/about' },
-      { label: 'Điều khoản sử dụng', href: '/terms' },
-      { label: 'Chính sách bảo mật', href: '/privacy' },
-      { label: 'Câu hỏi thường gặp', href: '/faq' },
-    ],
-  },
-];
-
-/** Footer khu vực Client: thông tin nền tảng, liên kết nhanh và liên hệ. */
+/** Footer khu vực Client: thông tin nền tảng, liên kết nhanh (theo vai trò) và liên hệ. */
 export function Footer() {
   return (
     <footer className="border-t border-border bg-surface">
@@ -67,23 +37,7 @@ export function Footer() {
             </ul>
           </div>
 
-          {FOOTER_GROUPS.map((group) => (
-            <div key={group.title} className="flex flex-col gap-3">
-              <h2 className="text-body font-semibold text-text-primary">{group.title}</h2>
-              <ul className="flex flex-col gap-2">
-                {group.links.map((link) => (
-                  <li key={link.href}>
-                    <Link
-                      href={link.href}
-                      className="text-body-sm text-text-secondary transition-colors duration-150 ease-out hover:text-primary-700"
-                    >
-                      {link.label}
-                    </Link>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          ))}
+          <FooterNav />
         </div>
 
         <div className="mt-10 flex flex-col items-center justify-between gap-4 border-t border-border-light pt-6 sm:flex-row">

@@ -19,7 +19,7 @@ import {
   StudentProjectRepository,
   StudentSkillRepository,
 } from '@/repositories';
-import { toResumeAnalysisDto, toResumeDto } from './resumeMappers';
+import { toResumeAnalysisDto, toResumeContentFromExtracted, toResumeDto } from './resumeMappers';
 import type { Resume, ResumeAnalysis } from '@/models';
 import type {
   ResumeAnalysisDto,
@@ -54,7 +54,9 @@ export class ResumeAnalysisService {
     const buffer = await readFile(ResumeAnalysisService.publicPath(saved.url));
     const analysis = await ResumeAnalysisService.runAnalysis(resume.id, buffer, saved.extension);
 
-    return { resume: toResumeDto(resume), analysis: toResumeAnalysisDto(analysis) };
+    // Đọc lại để DTO phản ánh `content_json` vừa được chuẩn hóa từ dữ liệu trích xuất.
+    const refreshed = await ResumeRepository.findById(resume.id);
+    return { resume: toResumeDto(refreshed ?? resume), analysis: toResumeAnalysisDto(analysis) };
   }
 
   /** Chạy lại phân tích cho một CV đã tải lên (tạo bản phân tích mới, giữ lịch sử). */
@@ -216,6 +218,13 @@ export class ResumeAnalysisService {
         applied.project += 1;
       }
 
+      // Cập nhật nội dung CV theo dữ liệu người dùng đã xác nhận (UC06.3).
+      await ResumeRepository.update(
+        resumeId,
+        { contentJson: toResumeContentFromExtracted(confirmedData) },
+        transaction,
+      );
+
       await ResumeAnalysisRepository.update(
         analysis.id,
         {
@@ -271,6 +280,9 @@ export class ResumeAnalysisService {
         confidenceData: confidence,
         completedAt: new Date(),
       });
+      // UC06 bước 7 — chuẩn hóa dữ liệu trích xuất thành nội dung CV để CV tải lên
+      // hiển thị được xem trước và xuất PDF ngay (không phải CV "rỗng").
+      await ResumeRepository.update(resumeId, { contentJson: toResumeContentFromExtracted(data) });
       return (await ResumeAnalysisRepository.findById(analysis.id)) ?? analysis;
     } catch (error) {
       await ResumeAnalysisRepository.update(analysis.id, {

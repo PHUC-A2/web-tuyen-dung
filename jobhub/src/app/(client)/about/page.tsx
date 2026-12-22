@@ -111,7 +111,7 @@ export default function AboutPage() {
           </p>
           <Link
             href="/register"
-            className="inline-flex h-11 items-center justify-center gap-2 rounded-md bg-primary-600 px-5 text-body font-semibold text-text-inverse transition-colors duration-150 ease-out hover:bg-primary-800"
+            className="inline-flex h-11 items-center justify-center gap-2 rounded-md bg-surface px-5 text-body font-semibold text-primary-700 ring-1 ring-inset ring-border-strong transition-colors duration-150 ease-out hover:bg-primary-50"
           >
             Đăng ký ngay
             <ArrowRight className="h-4 w-4" aria-hidden="true" />

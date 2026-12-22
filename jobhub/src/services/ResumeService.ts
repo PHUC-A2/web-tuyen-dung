@@ -15,7 +15,7 @@ import {
   StudentSkillRepository,
   UserRepository,
 } from '@/repositories';
-import { toResumeDto } from './resumeMappers';
+import { formatMonthRange, formatYearRange, toResumeDto } from './resumeMappers';
 import type { Resume } from '@/models';
 import type {
   ResumeContentDto,
@@ -49,25 +49,6 @@ export class ResumeService {
     return resume;
   }
 
-  private static formatYearRange(startYear: number | null, endYear: number | null, isCurrent: boolean): string {
-    const start = startYear ? String(startYear) : '';
-    const end = isCurrent ? 'nay' : endYear ? String(endYear) : '';
-    if (!start && !end) return '';
-    return `${start || '?'} - ${end || '?'}`;
-  }
-
-  private static formatMonthRange(startDate: string | null, endDate: string | null, isCurrent: boolean): string {
-    const format = (value: string | null): string => {
-      if (!value) return '';
-      const [year, month] = value.split('-');
-      return month ? `${month}/${year}` : year ?? '';
-    };
-    const start = format(startDate);
-    const end = isCurrent ? 'nay' : format(endDate);
-    if (!start && !end) return '';
-    return `${start || '?'} - ${end || '?'}`;
-  }
-
   /** T06.1 — sinh nội dung CV từ hồ sơ sinh viên (dùng để xem trước & chỉnh sửa). */
   static async buildContentFromProfile(userId: number): Promise<ResumeContentDto> {
     const user = await UserRepository.findById(userId);
@@ -96,12 +77,12 @@ export class ResumeService {
         school: item.university?.name ?? '',
         major: item.major?.name ?? '',
         degree: item.degree,
-        period: ResumeService.formatYearRange(item.startYear, item.endYear, item.isCurrent),
+        period: formatYearRange(item.startYear, item.endYear, item.isCurrent),
       })),
       experiences: experiences.map((item) => ({
         company: item.companyName,
         position: item.position,
-        period: ResumeService.formatMonthRange(item.startDate, item.endDate, item.isCurrent),
+        period: formatMonthRange(item.startDate, item.endDate, item.isCurrent),
         description: item.description,
       })),
       projects: projects.map((item) => ({

@@ -6,6 +6,7 @@ import { useState } from 'react';
 import { LayoutDashboard, LogOut, Menu, User } from 'lucide-react';
 import { Avatar, Button, Drawer, Dropdown, useToast } from '@/components/ui';
 import { useAuth } from '@/components/shared';
+import { HeaderSearch } from '@/components/search';
 import { NotificationBell } from '@/components/notification/NotificationBell';
 import { ROLE_LABELS, dashboardPathForRole } from '@/lib/auth-nav';
 import { BrandLogo } from './BrandLogo';
@@ -49,8 +50,8 @@ export function Header() {
 
   return (
     <header className="sticky top-0 z-40 border-b border-border bg-surface">
-      <div className="app-container flex h-[72px] items-center justify-between gap-4">
-        <div className="flex items-center gap-8">
+      <div className="app-container flex h-[72px] items-center gap-4">
+        <div className="flex shrink-0 items-center gap-8">
           <BrandLogo />
           <nav aria-label="Điều hướng chính" className="hidden items-center gap-1 lg:flex">
             {CLIENT_NAV.map((item) => {
@@ -74,7 +75,11 @@ export function Header() {
           </nav>
         </div>
 
-        <div className="hidden items-center gap-2 lg:flex">
+        <div className="hidden min-w-0 flex-1 justify-center lg:flex">
+          <HeaderSearch />
+        </div>
+
+        <div className="ml-auto hidden shrink-0 items-center gap-2 lg:flex">
           {isLoading ? (
             <div className="h-10 w-28 animate-pulse rounded-md bg-surface-secondary" aria-hidden="true" />
           ) : user ? (
@@ -134,13 +139,16 @@ export function Header() {
           aria-label="Mở menu điều hướng"
           aria-expanded={mobileOpen}
           onClick={() => setMobileOpen(true)}
-          className="inline-flex h-11 w-11 items-center justify-center rounded-md text-text-secondary transition-colors duration-150 ease-out hover:bg-surface-secondary hover:text-primary-700 lg:hidden"
+          className="ml-auto inline-flex h-11 w-11 items-center justify-center rounded-md text-text-secondary transition-colors duration-150 ease-out hover:bg-surface-secondary hover:text-primary-700 lg:hidden"
         >
           <Menu className="h-6 w-6" aria-hidden="true" />
         </button>
       </div>
 
       <Drawer open={mobileOpen} onClose={() => setMobileOpen(false)} title="Menu" side="left" size="sm">
+        <div className="mb-5">
+          <HeaderSearch variant="block" />
+        </div>
         <nav aria-label="Điều hướng di động" className="flex flex-col gap-1">
           {CLIENT_NAV.map((item) => {
             const active = isActive(pathname, item.href);

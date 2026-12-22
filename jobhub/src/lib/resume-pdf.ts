@@ -145,19 +145,26 @@ export async function generateResumePdf(content: ResumeContentDto): Promise<Buff
       .filter((value): value is string => Boolean(value && value.trim()))
       .join('   •   ');
 
-    const padX = isModern ? 14 : 0;
-    const padY = isModern ? 12 : 0;
+    const padX = isModern ? 12 : 0;
+    const padY = isModern ? 9 : 0;
     const innerWidth = contentWidth - padX * 2;
-    const nameFontSize = template === 'MINIMAL' ? 20 : 22;
-    const headlineFontSize = 11;
-    const contactFontSize = 9.5;
+    // Cỡ chữ quy đổi từ giao diện xem trước `ResumePreview` (px → pt, ×0.75) để bản
+    // xuất PDF khớp với CV tạo trên web: tên 24px→18pt (MINIMAL 20px→15pt), chức danh
+    // 16px→12pt, liên hệ 13px→9.75pt, tiêu đề mục 13px→9.75pt, nội dung 13px→9.75pt.
+    const nameFontSize = template === 'MINIMAL' ? 15 : 18;
+    const headlineFontSize = 12;
+    const contactFontSize = 9.75;
+    const sectionTitleFontSize = 9.75;
+    const bodyFontSize = 9.75;
+    const captionFontSize = 9;
+    const periodFontSize = 9;
 
     const ensureSpace = (height: number) => {
       if (doc.y + height > doc.page.height - MARGIN) doc.addPage();
     };
 
-    // Mẫu MODERN: viền trên đậm màu thương hiệu (border-t-4 border-t-primary-600).
-    if (isModern) doc.rect(0, 0, pageWidth, 6).fill(COLORS.primary600);
+    // Mẫu MODERN: viền trên đậm màu thương hiệu (border-t-4 border-t-primary-600 ≈ 3pt).
+    if (isModern) doc.rect(0, 0, pageWidth, 3).fill(COLORS.primary600);
 
     // --- Nhận diện thương hiệu ---
     drawBrandMark(doc, MARGIN, MARGIN, 20, bold);
@@ -208,18 +215,18 @@ export async function generateResumePdf(content: ResumeContentDto): Promise<Buff
     const sectionTitle = (title: string) => {
       ensureSpace(34);
       doc.moveDown(0.9);
-      doc.font(bold).fontSize(10).fillColor(COLORS.primary700);
+      doc.font(bold).fontSize(sectionTitleFontSize).fillColor(COLORS.primary700);
       doc.text(title.toUpperCase(), { characterSpacing: 0.6 });
       doc.moveDown(0.25);
     };
 
-    const paragraph = (text: string, size = 10.5, color: string = COLORS.textSecondary) => {
+    const paragraph = (text: string, size = bodyFontSize, color: string = COLORS.textSecondary) => {
       doc.font(regular).fontSize(size).fillColor(color);
       doc.text(text, { lineGap: 2 });
     };
 
     const renderSkills = (skills: string[]) => {
-      const fontSize = 9.5;
+      const fontSize = captionFontSize;
       const badgePadX = 9;
       const badgePadY = 4;
       const gap = 6;
@@ -259,15 +266,15 @@ export async function generateResumePdf(content: ResumeContentDto): Promise<Buff
     const renderEducations = () => {
       content.educations.forEach((item, index) => {
         if (index > 0) doc.moveDown(0.35);
-        doc.font(bold).fontSize(10.5).fillColor(COLORS.textPrimary);
+        doc.font(bold).fontSize(bodyFontSize).fillColor(COLORS.textPrimary);
         doc.text(item.school || 'Trường học');
         const meta = [item.major, item.degree].filter(Boolean).join(' • ');
         if (meta) {
-          doc.font(regular).fontSize(9.5).fillColor(COLORS.textSecondary);
+          doc.font(regular).fontSize(bodyFontSize).fillColor(COLORS.textSecondary);
           doc.text(meta);
         }
         if (item.period) {
-          doc.font(regular).fontSize(8.5).fillColor(COLORS.textTertiary);
+          doc.font(regular).fontSize(periodFontSize).fillColor(COLORS.textTertiary);
           doc.text(item.period);
         }
       });
@@ -276,14 +283,14 @@ export async function generateResumePdf(content: ResumeContentDto): Promise<Buff
     const renderExperiences = () => {
       content.experiences.forEach((item, index) => {
         if (index > 0) doc.moveDown(0.45);
-        doc.font(bold).fontSize(10.5).fillColor(COLORS.textPrimary);
+        doc.font(bold).fontSize(bodyFontSize).fillColor(COLORS.textPrimary);
         doc.text(`${item.position || 'Vị trí'}${item.company ? ` • ${item.company}` : ''}`);
         if (item.period) {
-          doc.font(regular).fontSize(8.5).fillColor(COLORS.textTertiary);
+          doc.font(regular).fontSize(periodFontSize).fillColor(COLORS.textTertiary);
           doc.text(item.period);
         }
         if (item.description) {
-          doc.font(regular).fontSize(10).fillColor(COLORS.textSecondary);
+          doc.font(regular).fontSize(bodyFontSize).fillColor(COLORS.textSecondary);
           doc.text(item.description, { lineGap: 2 });
         }
       });
@@ -292,10 +299,10 @@ export async function generateResumePdf(content: ResumeContentDto): Promise<Buff
     const renderProjects = () => {
       content.projects.forEach((item, index) => {
         if (index > 0) doc.moveDown(0.45);
-        doc.font(bold).fontSize(10.5).fillColor(COLORS.textPrimary);
+        doc.font(bold).fontSize(bodyFontSize).fillColor(COLORS.textPrimary);
         doc.text(`${item.name || 'Dự án'}${item.role ? ` • ${item.role}` : ''}`);
         if (item.description) {
-          doc.font(regular).fontSize(10).fillColor(COLORS.textSecondary);
+          doc.font(regular).fontSize(bodyFontSize).fillColor(COLORS.textSecondary);
           doc.text(item.description, { lineGap: 2 });
         }
       });
@@ -312,7 +319,7 @@ export async function generateResumePdf(content: ResumeContentDto): Promise<Buff
     if (isEmpty) {
       paragraph(
         'CV chưa có nội dung. Hãy bổ sung thông tin hồ sơ để CV đầy đủ hơn.',
-        10.5,
+        bodyFontSize,
         COLORS.textTertiary,
       );
     }

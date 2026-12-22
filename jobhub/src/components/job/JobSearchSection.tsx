@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Filter, SearchX, X } from 'lucide-react';
 import {
   Button,
@@ -9,12 +9,12 @@ import {
   Drawer,
   EmptyState,
   Pagination,
-  SearchInput,
   Select,
   Skeleton,
   useToast,
   type SelectOption,
 } from '@/components/ui';
+import { useSearch } from '@/components/search';
 import { ApiRequestError, apiRequest } from '@/lib/api-client';
 import { cn } from '@/lib/utils';
 import { JobCard } from './JobCard';
@@ -72,6 +72,7 @@ export function JobSearchSection({
   skills: CatalogOptionDto[];
 }) {
   const toast = useToast();
+  const { keyword: headerKeyword, setKeyword: setHeaderKeyword } = useSearch();
   const [filters, setFilters] = useState<FilterState>({
     keyword: initialFilters.keyword ?? '',
     industryId: initialFilters.industryId ? String(initialFilters.industryId) : '',
@@ -95,6 +96,9 @@ export function JobSearchSection({
   const [result, setResult] = useState<JobListResultDto>(initial);
   const [isLoading, setIsLoading] = useState(false);
   const [drawerOpen, setDrawerOpen] = useState(false);
+  const appliedRef = useRef(applied);
+  /** Đánh dấu lần chạy đầu của effect đồng bộ từ khóa (khi mount). */
+  const isFirstKeywordSync = useRef(true);
 
   const industryOptions = industries.map((industry) => ({ value: String(industry.id), label: industry.name }));
 
@@ -131,6 +135,32 @@ export function JobSearchSection({
     }
   }
 
+  // Giữ ref đồng bộ với `applied` mới nhất để effect từ khóa đọc được mà không cần
+  // đưa `applied` vào danh sách phụ thuộc (tránh tải lại khi bộ lọc thay đổi).
+  useEffect(() => {
+    appliedRef.current = applied;
+  }, [applied]);
+
+  // Đồng bộ từ khóa giữa thanh tìm kiếm ở Header và danh sách ở trang Việc làm (T09):
+  // gõ ở Header → kết quả cập nhật ngay tại trang này; mở trang kèm `?keyword=` → đẩy lên Header.
+  useEffect(() => {
+    if (isFirstKeywordSync.current) {
+      isFirstKeywordSync.current = false;
+      const fromUrl = initialFilters.keyword ?? '';
+      if (fromUrl !== headerKeyword) setHeaderKeyword(fromUrl);
+      return;
+    }
+    const trimmed = headerKeyword.trim();
+    if (trimmed === appliedRef.current.keyword) return;
+    void fetchJobs({ ...appliedRef.current, keyword: trimmed }, 1);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [headerKeyword]);
+
+  /** Đặt lại từ khóa trên thanh tìm kiếm Header; effect phía trên sẽ tự tải lại danh sách. */
+  function clearHeaderKeyword() {
+    setHeaderKeyword('');
+  }
+
   function updateFilter<K extends keyof FilterState>(key: K, value: FilterState[K]) {
     setFilters((prev) => ({ ...prev, [key]: value }));
   }
@@ -145,6 +175,7 @@ export function JobSearchSection({
   }
 
   function resetFilters() {
+    clearHeaderKeyword();
     void fetchJobs(
       {
         keyword: '',
@@ -160,12 +191,20 @@ export function JobSearchSection({
     );
   }
 
+  /** Áp dụng tiêu chí lọc, giữ nguyên từ khóa đang có trên thanh tìm kiếm Header. */
+  function applyFilters() {
+    void fetchJobs({ ...filters, keyword: appliedRef.current.keyword }, 1);
+  }
+
   const activeChips: { key: string; label: string; onRemove: () => void }[] = [];
   if (applied.keyword) {
     activeChips.push({
       key: 'keyword',
       label: `Từ khóa: ${applied.keyword}`,
-      onRemove: () => fetchJobs({ ...applied, keyword: '' }, 1),
+      onRemove: () => {
+        clearHeaderKeyword();
+        void fetchJobs({ ...applied, keyword: '' }, 1);
+      },
     });
   }
   if (applied.industryId) {
@@ -279,7 +318,7 @@ export function JobSearchSection({
         onChange={(event) => updateFilter('workMode', event.target.value)}
       />
       <div className="flex items-center gap-2 pt-1">
-        <Button className="flex-1" onClick={() => fetchJobs(filters, 1)}>
+        <Button className="flex-1" onClick={applyFilters}>
           Áp dụng bộ lọc
         </Button>
         <Button variant="outline" onClick={resetFilters}>
@@ -294,17 +333,9 @@ export function JobSearchSection({
       <div className="flex flex-col gap-1">
         <h1 className="text-h2 font-bold text-text-primary">Việc làm</h1>
         <p className="text-body text-text-secondary">
-          Tìm kiếm cơ hội thực tập và việc làm phù hợp với kỹ năng, ngành học của bạn.
+          Tìm kiếm cơ hội thực tập và việc làm phù hợp với kỹ năng, ngành học của bạn bằng thanh tìm kiếm ở đầu trang.
         </p>
       </div>
-
-      <SearchInput
-        placeholder="Nhập vị trí, kỹ năng hoặc tên doanh nghiệp..."
-        aria-label="Tìm kiếm việc làm"
-        value={filters.keyword}
-        onValueChange={(value) => updateFilter('keyword', value)}
-        onSearch={(value) => fetchJobs({ ...filters, keyword: value }, 1)}
-      />
 
       <div className="flex flex-wrap items-center gap-2">
         <Button
@@ -409,7 +440,7 @@ export function JobSearchSection({
             <Button variant="outline" onClick={resetFilters}>
               Xóa bộ lọc
             </Button>
-            <Button onClick={() => fetchJobs(filters, 1)}>Áp dụng</Button>
+            <Button onClick={applyFilters}>Áp dụng</Button>
           </>
         }
       >

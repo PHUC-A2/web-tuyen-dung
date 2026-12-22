@@ -93,29 +93,30 @@ export function ResumeDetailSection({ initial }: { initial: ResumeDto }) {
 
         <div className="flex flex-wrap items-center gap-2">
           {isBuilt ? (
-            <>
-              <Button
-                variant="outline"
-                leftIcon={<Pencil className="h-4 w-4" aria-hidden="true" />}
-                onClick={() => router.push(`/cv/builder?id=${resume.id}`)}
-              >
-                Chỉnh sửa
-              </Button>
-              <Button
-                leftIcon={<Download className="h-4 w-4" aria-hidden="true" />}
-                isLoading={isExporting}
-                onClick={handleExport}
-              >
-                Xuất PDF
-              </Button>
-            </>
-          ) : resume.originalFileUrl ? (
+            <Button
+              variant="outline"
+              leftIcon={<Pencil className="h-4 w-4" aria-hidden="true" />}
+              onClick={() => router.push(`/cv/builder?id=${resume.id}`)}
+            >
+              Chỉnh sửa
+            </Button>
+          ) : null}
+          {resume.originalFileUrl ? (
             <Button
               variant="outline"
               leftIcon={<Download className="h-4 w-4" aria-hidden="true" />}
               onClick={() => window.open(resume.originalFileUrl ?? '#', '_blank', 'noopener')}
             >
               Tệp gốc
+            </Button>
+          ) : null}
+          {resume.content ? (
+            <Button
+              leftIcon={<Download className="h-4 w-4" aria-hidden="true" />}
+              isLoading={isExporting}
+              onClick={handleExport}
+            >
+              Xuất PDF
             </Button>
           ) : null}
           {!resume.isDefault ? (
